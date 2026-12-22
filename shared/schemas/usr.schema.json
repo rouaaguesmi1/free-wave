@@ -1,0 +1,1280 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "description": "A pointer to a numerical artifact served by the API (never embedded).",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "url": {
+          "description": "API path that serves the artifact",
+          "title": "Url",
+          "type": "string"
+        },
+        "media_type": {
+          "title": "Media Type",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "url",
+        "media_type",
+        "description"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
+    "AudioFeatures": {
+      "additionalProperties": false,
+      "properties": {
+        "rms_energy": {
+          "$ref": "#/$defs/FeatureSeries"
+        },
+        "spectral_centroid": {
+          "$ref": "#/$defs/FeatureSeries"
+        },
+        "spectral_bandwidth": {
+          "$ref": "#/$defs/FeatureSeries"
+        },
+        "spectral_contrast": {
+          "$ref": "#/$defs/FeatureSeries"
+        },
+        "spectral_flatness": {
+          "$ref": "#/$defs/FeatureSeries"
+        },
+        "zero_crossing_rate": {
+          "$ref": "#/$defs/FeatureSeries"
+        },
+        "onset_strength": {
+          "$ref": "#/$defs/FeatureSeries"
+        },
+        "integrated_rms_dbfs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whole-file RMS level in dBFS (not a perceptual LUFS measurement)",
+          "title": "Integrated Rms Dbfs"
+        },
+        "dynamic_range_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dynamic Range Db"
+        }
+      },
+      "required": [
+        "rms_energy",
+        "spectral_centroid",
+        "spectral_bandwidth",
+        "spectral_contrast",
+        "spectral_flatness",
+        "zero_crossing_rate",
+        "onset_strength",
+        "integrated_rms_dbfs",
+        "dynamic_range_db"
+      ],
+      "title": "AudioFeatures",
+      "type": "object"
+    },
+    "ChordEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "start_s": {
+          "title": "Start S",
+          "type": "number"
+        },
+        "end_s": {
+          "title": "End S",
+          "type": "number"
+        },
+        "label": {
+          "description": "e.g. 'C', 'Am', 'G7', or 'N' for no chord",
+          "title": "Label",
+          "type": "string"
+        },
+        "root": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Root"
+        },
+        "quality": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Quality"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s",
+        "label",
+        "root",
+        "quality",
+        "confidence"
+      ],
+      "title": "ChordEvent",
+      "type": "object"
+    },
+    "EmotionalFeatures": {
+      "additionalProperties": false,
+      "properties": {
+        "valence": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Valence",
+          "type": "number"
+        },
+        "arousal": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Arousal",
+          "type": "number"
+        },
+        "mood_label": {
+          "title": "Mood Label",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "dimensions": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Named 0..1 dimensions (energy, tension, ...)",
+          "title": "Dimensions",
+          "type": "object"
+        },
+        "timeline": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/MoodPoint"
+          },
+          "title": "Timeline",
+          "type": "array"
+        },
+        "evidence": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "disclaimer": {
+          "title": "Disclaimer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "valence",
+        "arousal",
+        "mood_label",
+        "confidence",
+        "dimensions",
+        "timeline",
+        "evidence",
+        "disclaimer"
+      ],
+      "title": "EmotionalFeatures",
+      "type": "object"
+    },
+    "Envelope": {
+      "additionalProperties": false,
+      "properties": {
+        "attack_s": {
+          "title": "Attack S",
+          "type": "number"
+        },
+        "decay_s": {
+          "title": "Decay S",
+          "type": "number"
+        },
+        "sustain_level": {
+          "description": "Sustain amplitude relative to peak",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Sustain Level",
+          "type": "number"
+        },
+        "release_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "None when no note was free to ring out",
+          "title": "Release S"
+        }
+      },
+      "required": [
+        "attack_s",
+        "decay_s",
+        "sustain_level",
+        "release_s"
+      ],
+      "title": "Envelope",
+      "type": "object"
+    },
+    "F0Track": {
+      "additionalProperties": false,
+      "description": "Fundamental-frequency track. ``None`` marks unvoiced frames.",
+      "properties": {
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "frame_rate_hz": {
+          "exclusiveMinimum": 0,
+          "title": "Frame Rate Hz",
+          "type": "number"
+        },
+        "values_hz": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Values Hz",
+          "type": "array"
+        },
+        "confidence": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Confidence",
+          "type": "array"
+        },
+        "voiced_fraction": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Voiced Fraction",
+          "type": "number"
+        },
+        "median_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Median Hz"
+        }
+      },
+      "required": [
+        "method",
+        "frame_rate_hz",
+        "values_hz",
+        "confidence",
+        "voiced_fraction",
+        "median_hz"
+      ],
+      "title": "F0Track",
+      "type": "object"
+    },
+    "FeatureSeries": {
+      "additionalProperties": false,
+      "description": "A time series sampled every ``1 / frame_rate_hz`` seconds, starting at t = 0.\n\n``values`` may be downsampled for transport. ``frame_rate_hz`` always describes the\ntransported values, not the internal analysis hop.",
+      "properties": {
+        "units": {
+          "title": "Units",
+          "type": "string"
+        },
+        "frame_rate_hz": {
+          "exclusiveMinimum": 0,
+          "title": "Frame Rate Hz",
+          "type": "number"
+        },
+        "values": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Values",
+          "type": "array"
+        },
+        "mean": {
+          "title": "Mean",
+          "type": "number"
+        },
+        "std": {
+          "title": "Std",
+          "type": "number"
+        },
+        "min": {
+          "title": "Min",
+          "type": "number"
+        },
+        "max": {
+          "title": "Max",
+          "type": "number"
+        }
+      },
+      "required": [
+        "units",
+        "frame_rate_hz",
+        "values",
+        "mean",
+        "std",
+        "min",
+        "max"
+      ],
+      "title": "FeatureSeries",
+      "type": "object"
+    },
+    "FrequencyFeatures": {
+      "additionalProperties": false,
+      "properties": {
+        "fundamental_frequencies": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/F0Track"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "dominant_peaks": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SpectralPeak"
+          },
+          "title": "Dominant Peaks",
+          "type": "array"
+        },
+        "harmonics": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Harmonic"
+          },
+          "title": "Harmonics",
+          "type": "array"
+        },
+        "spectrogram": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "fundamental_frequencies",
+        "dominant_peaks",
+        "harmonics",
+        "spectrogram"
+      ],
+      "title": "FrequencyFeatures",
+      "type": "object"
+    },
+    "Harmonic": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "description": "1 = fundamental",
+          "minimum": 1,
+          "title": "Number",
+          "type": "integer"
+        },
+        "frequency_hz": {
+          "title": "Frequency Hz",
+          "type": "number"
+        },
+        "expected_frequency_hz": {
+          "title": "Expected Frequency Hz",
+          "type": "number"
+        },
+        "relative_db": {
+          "description": "Level relative to the fundamental",
+          "title": "Relative Db",
+          "type": "number"
+        }
+      },
+      "required": [
+        "number",
+        "frequency_hz",
+        "expected_frequency_hz",
+        "relative_db"
+      ],
+      "title": "Harmonic",
+      "type": "object"
+    },
+    "InstrumentEstimate": {
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "title": "Family",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "family",
+        "confidence",
+        "evidence"
+      ],
+      "title": "InstrumentEstimate",
+      "type": "object"
+    },
+    "KeyEstimate": {
+      "additionalProperties": false,
+      "properties": {
+        "tonic": {
+          "title": "Tonic",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "major",
+            "minor"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "correlation": {
+          "title": "Correlation",
+          "type": "number"
+        },
+        "alternatives": {
+          "default": [],
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "object"
+          },
+          "title": "Alternatives",
+          "type": "array"
+        }
+      },
+      "required": [
+        "tonic",
+        "mode",
+        "label",
+        "confidence",
+        "correlation",
+        "alternatives"
+      ],
+      "title": "KeyEstimate",
+      "type": "object"
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "audio_id": {
+          "title": "Audio Id",
+          "type": "string"
+        },
+        "source": {
+          "description": "Original filename or generator name",
+          "title": "Source",
+          "type": "string"
+        },
+        "duration_s": {
+          "minimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "sample_rate_hz": {
+          "description": "Sample rate of the original file",
+          "exclusiveMinimum": 0,
+          "title": "Sample Rate Hz",
+          "type": "integer"
+        },
+        "channels": {
+          "minimum": 1,
+          "title": "Channels",
+          "type": "integer"
+        },
+        "analysis_sample_rate_hz": {
+          "description": "Rate of the mono signal used for analysis",
+          "exclusiveMinimum": 0,
+          "title": "Analysis Sample Rate Hz",
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "origin": {
+          "default": "upload",
+          "enum": [
+            "upload",
+            "recording",
+            "generated",
+            "text"
+          ],
+          "title": "Origin",
+          "type": "string"
+        }
+      },
+      "required": [
+        "audio_id",
+        "source",
+        "duration_s",
+        "sample_rate_hz",
+        "channels",
+        "analysis_sample_rate_hz",
+        "created_at",
+        "origin"
+      ],
+      "title": "Metadata",
+      "type": "object"
+    },
+    "MoodPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "time_s": {
+          "title": "Time S",
+          "type": "number"
+        },
+        "valence": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Valence",
+          "type": "number"
+        },
+        "arousal": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Arousal",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time_s",
+        "valence",
+        "arousal"
+      ],
+      "title": "MoodPoint",
+      "type": "object"
+    },
+    "MusicalFeatures": {
+      "additionalProperties": false,
+      "properties": {
+        "tuning": {
+          "$ref": "#/$defs/Tuning",
+          "default": {
+            "a4_hz": 440.0,
+            "system": "12-TET",
+            "estimated_deviation_cents": null
+          }
+        },
+        "tempo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TempoEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KeyEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "notes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/NoteEvent"
+          },
+          "title": "Notes",
+          "type": "array"
+        },
+        "chords": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ChordEvent"
+          },
+          "title": "Chords",
+          "type": "array"
+        },
+        "beats_s": {
+          "default": [],
+          "items": {
+            "type": "number"
+          },
+          "title": "Beats S",
+          "type": "array"
+        },
+        "transcription_method": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transcription Method"
+        },
+        "polyphony_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Caveat shown to users about how the notes were transcribed",
+          "title": "Polyphony Note"
+        },
+        "edited_notes": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/NoteEvent"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The user's saved corrections to `notes`. `notes` is never overwritten, so the transcription can always be restored; exports use these when present.",
+          "title": "Edited Notes"
+        }
+      },
+      "required": [
+        "tuning",
+        "tempo",
+        "key",
+        "notes",
+        "chords",
+        "beats_s",
+        "transcription_method",
+        "polyphony_note",
+        "edited_notes"
+      ],
+      "title": "MusicalFeatures",
+      "type": "object"
+    },
+    "NoteEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "start_s": {
+          "minimum": 0,
+          "title": "Start S",
+          "type": "number"
+        },
+        "end_s": {
+          "minimum": 0,
+          "title": "End S",
+          "type": "number"
+        },
+        "midi": {
+          "maximum": 127,
+          "minimum": 0,
+          "title": "Midi",
+          "type": "integer"
+        },
+        "name": {
+          "description": "Scientific pitch notation, e.g. 'A4'",
+          "title": "Name",
+          "type": "string"
+        },
+        "frequency_hz": {
+          "title": "Frequency Hz",
+          "type": "number"
+        },
+        "velocity": {
+          "maximum": 127,
+          "minimum": 1,
+          "title": "Velocity",
+          "type": "integer"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "cents_offset": {
+          "default": 0.0,
+          "title": "Cents Offset",
+          "type": "number"
+        },
+        "voice": {
+          "default": "melody",
+          "description": "'melody': the single most salient line (pYIN). 'accompaniment': notes sounding under it (chords, bass), from multi-pitch estimation on the melody-removed signal.",
+          "enum": [
+            "melody",
+            "accompaniment"
+          ],
+          "title": "Voice",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s",
+        "midi",
+        "name",
+        "frequency_hz",
+        "velocity",
+        "confidence",
+        "cents_offset",
+        "voice"
+      ],
+      "title": "NoteEvent",
+      "type": "object"
+    },
+    "Separation": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "stems": {
+          "items": {
+            "$ref": "#/$defs/Stem"
+          },
+          "title": "Stems",
+          "type": "array"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "stems",
+        "note"
+      ],
+      "title": "Separation",
+      "type": "object"
+    },
+    "SpectralPeak": {
+      "additionalProperties": false,
+      "properties": {
+        "frequency_hz": {
+          "title": "Frequency Hz",
+          "type": "number"
+        },
+        "magnitude_db": {
+          "title": "Magnitude Db",
+          "type": "number"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "cents_offset": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cents Offset"
+        }
+      },
+      "required": [
+        "frequency_hz",
+        "magnitude_db",
+        "note",
+        "cents_offset"
+      ],
+      "title": "SpectralPeak",
+      "type": "object"
+    },
+    "Stem": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "rms_db": {
+          "title": "Rms Db",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "url",
+        "rms_db"
+      ],
+      "title": "Stem",
+      "type": "object"
+    },
+    "TempoEstimate": {
+      "additionalProperties": false,
+      "properties": {
+        "bpm": {
+          "title": "Bpm",
+          "type": "number"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "bpm",
+        "confidence"
+      ],
+      "title": "TempoEstimate",
+      "type": "object"
+    },
+    "TimbreProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "envelope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Envelope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "harmonic_fingerprint": {
+          "default": [],
+          "description": "Median per-note level of harmonics 1..N in dB relative to harmonic 1",
+          "items": {
+            "type": "number"
+          },
+          "title": "Harmonic Fingerprint",
+          "type": "array"
+        },
+        "spectral_centroid_hz": {
+          "title": "Spectral Centroid Hz",
+          "type": "number"
+        },
+        "spectral_flatness": {
+          "title": "Spectral Flatness",
+          "type": "number"
+        },
+        "inharmonicity": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Median deviation of harmonics 2..6 from exact multiples of f0, in cents",
+          "title": "Inharmonicity"
+        },
+        "percussive_ratio": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Percussive Ratio",
+          "type": "number"
+        },
+        "vibrato_rate_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vibrato Rate Hz"
+        },
+        "vibrato_depth_cents": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vibrato Depth Cents"
+        }
+      },
+      "required": [
+        "envelope",
+        "harmonic_fingerprint",
+        "spectral_centroid_hz",
+        "spectral_flatness",
+        "inharmonicity",
+        "percussive_ratio",
+        "vibrato_rate_hz",
+        "vibrato_depth_cents"
+      ],
+      "title": "TimbreProfile",
+      "type": "object"
+    },
+    "Tuning": {
+      "additionalProperties": false,
+      "properties": {
+        "a4_hz": {
+          "default": 440.0,
+          "title": "A4 Hz",
+          "type": "number"
+        },
+        "system": {
+          "const": "12-TET",
+          "default": "12-TET",
+          "title": "System",
+          "type": "string"
+        },
+        "estimated_deviation_cents": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Deviation Cents"
+        }
+      },
+      "required": [
+        "a4_hz",
+        "system",
+        "estimated_deviation_cents"
+      ],
+      "title": "Tuning",
+      "type": "object"
+    },
+    "VisualParameters": {
+      "additionalProperties": false,
+      "properties": {
+        "palette": {
+          "description": "Hex colours derived from key, mode and brightness",
+          "items": {
+            "type": "string"
+          },
+          "title": "Palette",
+          "type": "array"
+        },
+        "base_hue": {
+          "exclusiveMaximum": 360,
+          "minimum": 0,
+          "title": "Base Hue",
+          "type": "number"
+        },
+        "energy": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Energy",
+          "type": "number"
+        },
+        "brightness": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Brightness",
+          "type": "number"
+        },
+        "turbulence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Turbulence",
+          "type": "number"
+        },
+        "pulse_bpm": {
+          "title": "Pulse Bpm",
+          "type": "number"
+        },
+        "particle_count": {
+          "title": "Particle Count",
+          "type": "integer"
+        },
+        "geometry": {
+          "enum": [
+            "sphere",
+            "torus",
+            "lattice",
+            "spiral"
+          ],
+          "title": "Geometry",
+          "type": "string"
+        }
+      },
+      "required": [
+        "palette",
+        "base_hue",
+        "energy",
+        "brightness",
+        "turbulence",
+        "pulse_bpm",
+        "particle_count",
+        "geometry"
+      ],
+      "title": "VisualParameters",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "usr_version": {
+      "default": "1.1.0",
+      "title": "Usr Version",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "stages_completed": {
+      "default": [],
+      "items": {
+        "enum": [
+          "signal",
+          "frequency",
+          "musical",
+          "timbre",
+          "emotion",
+          "visual",
+          "separation"
+        ],
+        "type": "string"
+      },
+      "title": "Stages Completed",
+      "type": "array"
+    },
+    "audio_features": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AudioFeatures"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "frequency": {
+      "$ref": "#/$defs/FrequencyFeatures",
+      "default": {
+        "fundamental_frequencies": null,
+        "dominant_peaks": [],
+        "harmonics": [],
+        "spectrogram": null
+      }
+    },
+    "musical_features": {
+      "$ref": "#/$defs/MusicalFeatures",
+      "default": {
+        "tuning": {
+          "a4_hz": 440.0,
+          "estimated_deviation_cents": null,
+          "system": "12-TET"
+        },
+        "tempo": null,
+        "key": null,
+        "notes": [],
+        "chords": [],
+        "beats_s": [],
+        "transcription_method": null,
+        "polyphony_note": null,
+        "edited_notes": null
+      }
+    },
+    "timbre": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TimbreProfile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "instruments": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/InstrumentEstimate"
+      },
+      "title": "Instruments",
+      "type": "array"
+    },
+    "separation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Separation"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "emotional_features": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EmotionalFeatures"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "visual_parameters": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VisualParameters"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "artifacts": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "title": "Artifacts",
+      "type": "array"
+    }
+  },
+  "required": [
+    "usr_version",
+    "metadata",
+    "stages_completed",
+    "audio_features",
+    "frequency",
+    "musical_features",
+    "timbre",
+    "instruments",
+    "separation",
+    "emotional_features",
+    "visual_parameters",
+    "artifacts"
+  ],
+  "title": "USR",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://free-wave.local/schemas/usr/1.1.0"
+}

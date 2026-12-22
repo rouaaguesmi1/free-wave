@@ -1,0 +1,40 @@
+{
+  "name": "free-wave-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "types": "json2ts -i ../shared/schemas/usr.schema.json -o lib/usr.d.ts --bannerComment \"/* Generated from shared/schemas/usr.schema.json by npm run types. Do not edit. */\" --additionalProperties false --unreachableDefinitions"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@react-three/fiber": "^9.8.2",
+    "lucide-react": "^1.95.0",
+    "next": "16.5.3",
+    "opensheetmusicdisplay": "^3.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "^0.188.0",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "json-schema-to-typescript": "^16.0.0",
+    "playwright-core": "^1.66.1",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

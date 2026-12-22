@@ -1,0 +1,16 @@
+[project]
+name = "free-wave-backend"
+version = "0.1.0"
+description = "Free-Wave API: universal sound analysis, translation and experimentation"
+requires-python = ">=3.11"
+license = { text = "PolyForm-Noncommercial-1.0.0" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"

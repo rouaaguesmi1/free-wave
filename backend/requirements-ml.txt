@@ -1,0 +1,3 @@
+# Optional heavy engines (see plan.md D5). Large downloads: PyTorch is several GB.
+# Free-Wave detects them automatically when installed.
+demucs>=4.0    # neural source separation (vocals / drums / bass / other)
