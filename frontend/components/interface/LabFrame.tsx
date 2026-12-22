@@ -8,6 +8,8 @@ import { useUsr, type UsrState } from "@/hooks/useUsr";
 import { api, ENGINE_SECONDS_PER_SECOND, type AudioSummary } from "@/lib/api";
 import { formatApprox, formatDuration } from "@/lib/format";
 
+import { Intake } from "../audio/Intake";
+
 import { JobProgress } from "./JobProgress";
 import { Notice, PageHeader } from "./ui";
 
@@ -19,10 +21,12 @@ type Props = {
   needsLabel?: string;
   children: (state: UsrState & { id: string }) => ReactNode;
   headerExtra?: ReactNode;
+  /** Offer upload and microphone recording right here when no recording is chosen. */
+  intake?: boolean;
 };
 
 /** Shared lab scaffolding: pick a recording, load its USR, run the stages this lab needs. */
-export function LabFrame({ title, purpose, needs = [], needsLabel, children, headerExtra }: Props) {
+export function LabFrame({ title, purpose, needs = [], needsLabel, children, headerExtra, intake = false }: Props) {
   const [id, select] = useSelectedAudio();
   const state = useUsr(id);
   const missing = needs.filter((s) => !state.usr?.stages_completed.includes(s as never));
@@ -34,7 +38,14 @@ export function LabFrame({ title, purpose, needs = [], needsLabel, children, hea
         <RecordingPicker value={id} onChange={select} />
       </PageHeader>
       {!id ? (
-        <EmptyRecording onPick={select} />
+        intake ? (
+          <div className="space-y-12">
+            <Intake onReady={(usr) => select(usr.metadata.audio_id)} />
+            <EmptyRecording onPick={select} />
+          </div>
+        ) : (
+          <EmptyRecording onPick={select} />
+        )
       ) : state.loading && !state.usr ? (
         <p className="text-muted">Loading the analysis…</p>
       ) : state.error && !state.usr ? (

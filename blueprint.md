@@ -580,3 +580,104 @@ Pages now find a running job with `GET /api/jobs/{audio_id}` (a list, empty when
 version asked for each job kind and got a 404 when there was none, which put errors in the browser console.
 README media re-captured: `roll.gif`, `edit.gif` (now ends on **Save corrections**) and `music-studio.png` (the
 grand staff).
+
+## Step 12.1 — Request: decode a normal voice from the microphone
+
+The microphone recorder already existed (Sound Lab intake), but a voice was analysed as music: no words, no
+speech measurements. Asked for both: local Whisper and a voice-analysis panel. Plan and decisions D31–D36 in
+plan.md (Phase 8). The one rule that shapes everything: measure the sound, never infer sex, gender, age,
+identity or health from it (D35).
+
+## Step 12.2 — Installing Whisper locally
+
+- `faster-whisper` 1.2.1 (CTranslate2 4.9.4, int8 on the CPU) instead of OpenAI's `whisper` package: same
+  models, no PyTorch, about 400 MB installed with onnxruntime, PyAV, tokenizers and huggingface_hub. Kept
+  optional in `backend/requirements-speech.txt`.
+- The C: drive had about 4 GB free, so only the `base` model (139 MB) was downloaded for testing; it took
+  5.5 minutes. `tiny` (75 MB) and `small` (484 MB) download the first time someone picks them, after a
+  free-space check (`storage.require_space`).
+- **Bug found:** faster-whisper's own decoder fails with PyAV 19 (`open() got an unexpected keyword argument
+  'metadata_errors'`). Free-Wave already decodes every format, so Whisper now gets 16 kHz float32 samples and
+  PyAV is never used (D33).
+- Test voices made with Windows' built-in speech synthesiser (English and French), for checking only; they are
+  not shipped. The first English clip came out with a French voice and Whisper rightly detected French, so the
+  clips were regenerated with explicit voices.
+- Speed with base: 1.5 s for 12.6 s of English, word-perfect; French intelligible with a few misheard words.
+
+## Step 12.3 — Speech engine (`engines/speech/whisper.py`)
+
+`available()`, `engines()` (installed? which models downloaded?), a locked model loader that keeps one model
+per process, `transcribe(samples, sr, model, language, progress)` with voice-activity filtering, beam 5 and word
+timestamps, and `to_text` / `to_srt` / `to_vtt`. Every failure to load becomes a plain `EngineUnavailableError`
+with the install command.
+
+## Step 12.4 — Voice engine (`engines/voice/analysis.py`)
+
+Intensity envelope (10 ms), phrases and pauses, phrase-final contour, pitch statistics, syllable nuclei and
+speaking rate, LPC formants and up to 600 vowel points. Methods in docs/signal-processing.md. Two bugs found on
+the test clips:
+
+- **A question read as falling.** A fixed 0.5 s end window reached back into the high stressed syllable before
+  the final rise. Now the fit uses the last voiced stretch only (0.15 to 0.5 s): the English question measures
+  +14.9 st/s (rising), the French one +7.6 st/s.
+- **Silence counted as a phrase.** The silence threshold was purely relative, so a near-silent file had
+  "speech". An absolute floor of -70 dBFS fixed it.
+
+English clip: median 176 Hz, 42 syllables (42 counted by hand), 3 pauses, F1 346 / F2 1857 Hz. French clip:
+27 syllables against about 29.
+
+## Step 12.5 — USR 1.2.0, pipeline, jobs and API
+
+- USR gains `voice` and `speech` (additive; 1.1.0 documents still validate). Schema exported, TypeScript types
+  regenerated.
+- Stages `voice` (after `frequency`) and `speech` are on demand, like `separation`: "Analyse everything"
+  never runs them, so music recordings don't pay for them.
+- `POST /api/jobs` takes `kind: "speech"` with `model` (tiny, base, small) and `language` (two- or three-letter
+  code, checked against Whisper's list; unknown → 400). Progress reports the model load, then seconds of audio
+  transcribed.
+- `GET /api/speech/engines`, `GET /api/speech/{id}/export/{txt|srt|vtt}`; the project bundle includes the
+  transcript.
+- **Pre-existing bug fixed:** download names built from a non-ASCII recording name (for example "Bonjour à
+  tous") could break the `Content-Disposition` header. `storage.download_name` makes a safe ASCII name, used
+  by every export.
+- 13 new tests (`tests/test_voice.py`): formants of synthetic /ɑ/ and /i/, steady, rising and falling phrases,
+  a pause, syllable trains at 4/s, silence, no speaker labels in the output, and the whole speech API with a
+  fake Whisper model (no download in tests).
+
+## Step 12.6 — Voice Lab page (`/voice-lab`)
+
+Display first: an intonation trace (pitch in semitones around the speaker's median, phrase bands, pause marks,
+rise and fall arrows, the words in a lane underneath, playhead; click or arrow keys to seek). Then transport,
+then two columns: **What was said** (model and language, Transcribe, progress, a transcript that follows the
+playhead and seeks on click, TXT/SRT/VTT export) and **Voice** (speaking pitch, range, variation, speaking rate,
+pauses, phrases, formants, with confidence as bar length). Then the vowel chart (F2 against F1, reference
+vowels from Hillenbrand et al., 1995) and how each value is measured. The empty state now offers the recorder
+and upload directly (`LabFrame intake`).
+
+Found in the browser and fixed:
+
+- Whisper splits "l'heure" and "est-ce" into pieces; adding a space after every word printed "l 'heure".
+  Pieces starting with an apostrophe, hyphen or punctuation now join the previous word.
+- Clicking a word sometimes highlighted the word before it: seeking lands a hair before the requested time.
+  The lookup allows 20 ms.
+- 47 px of horizontal scroll at 390 px: the page grid's implicit column grew to the model menu's longest
+  option. `grid-cols-1` (and `max-w-full` on every Select) fixed it.
+- The "median" label sat on the pitch trace; "near F3" (a note) read like the formant F3. Both reworded or moved.
+- The dashboard said "seven ways in", and a voice-only recording was listed as "Not analysed yet". It now says
+  what was done ("Transcribed", "Voice measured", "Partly analysed") and reopens in the Voice Lab.
+
+## Step 12.7 — Verification
+
+| Check | Result |
+|---|---|
+| `python -m pytest` | **140 passed** |
+| `scripts/export_schema.py --check` | schema up to date |
+| `npm test` | 26 passed (adds word lookup, word joining, phrase summaries) |
+| `npm run typecheck`, `npm run lint` | clean |
+| `npm run build` | compiled; 10 routes |
+| Browser, Edge (`qa.mjs`) | every page including `/voice-lab`: one h1, active nav, labelled canvases, no overflow |
+| Browser, Voice Lab English | voice analysed in 2.9 s; base transcription word-perfect; click "the" → highlighted; exports 200 with ASCII names; no console errors |
+| Browser, Voice Lab French (language set) | transcribed in 1.7 s; "l'heur", "Est-ce", "d'une" joined; click "que" → "que"; no overflow at 390 px; no console errors |
+
+Test recordings deleted afterwards. README media: `voice-lab.png` added, `dashboard.png` re-captured (eight labs).
+

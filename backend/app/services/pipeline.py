@@ -34,6 +34,8 @@ class Context:
 StageFn = Callable[[Context], None]
 
 STAGES: dict[str, tuple[list[str], StageFn]] = {}
+# Run only when asked for (a lab button), never by "Analyse everything".
+ON_DEMAND = ("separation", "voice", "speech")
 
 
 def stage(name: str, depends: list[str] | None = None):
@@ -209,6 +211,41 @@ def _visual(ctx: Context) -> None:
     ctx.usr.visual_parameters = visual_parameters(ctx.usr)
 
 
+@stage("voice", depends=["frequency"])
+def _voice(ctx: Context) -> None:
+    from app.engines.voice.analysis import analyse
+
+    ctx.usr.voice = analyse(ctx.samples, ctx.sr, get_raw_f0(ctx))
+
+
+@stage("speech")
+def _speech(ctx: Context) -> None:
+    from app.engines.speech import whisper
+
+    ctx.usr.speech = whisper.transcribe(ctx.samples, ctx.sr, model=whisper.DEFAULT_MODEL)
+
+
+def run_speech(audio_id: str, *, model: str, language: str | None = None,
+               progress: Callable[[str, int, int], None] | None = None) -> USR:
+    """Transcribe the recording's speech (an optional engine) and save it in the USR."""
+    from app.engines.speech import whisper
+
+    with lock(audio_id):
+        usr = storage.load_usr(audio_id)
+        total = max(1, int(round(usr.metadata.duration_s)))
+        if progress:
+            progress("model", 0, total)
+        samples = storage.load_samples(audio_id)
+        usr.speech = whisper.transcribe(
+            samples, usr.metadata.analysis_sample_rate_hz, model=model, language=language,
+            progress=(lambda done: progress("speech", min(total, int(done)), total)) if progress else None,
+        )
+        if "speech" not in usr.stages_completed:
+            usr.stages_completed.append("speech")
+        storage.save_usr(usr)
+        return usr
+
+
 @stage("separation")
 def _separation(ctx: Context) -> None:
     run_separation(ctx.usr, method="spectral")
@@ -307,7 +344,7 @@ def _run(audio_id: str, stages: list[str] | None, *, force: bool,
          progress: Callable[[str, int, int], None] | None) -> USR:
     usr = storage.load_usr(audio_id)
     samples = storage.load_samples(audio_id)
-    plan = _resolve(stages or [s for s in STAGES if s != "separation"])
+    plan = _resolve(stages or [s for s in STAGES if s not in ON_DEMAND])
     ctx = Context(usr=usr, samples=samples, sr=usr.metadata.analysis_sample_rate_hz, scratch={})
 
     # A forced stage invalidates the stages after it, since they consumed its output.

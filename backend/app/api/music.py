@@ -68,7 +68,7 @@ class Converted(BaseModel):
 def _export(notes: list[NoteEvent], fmt: ExportFormat, *, bpm: float, title: str, key: KeyEstimate | None = None,
             key_tonic: str | None = None, key_mode: str | None = None, instrument: str = "piano",
             program: int = 0) -> Response:
-    safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in title)[:60] or "free-wave"
+    safe = storage.download_name(title)
     if fmt == "midi":
         return Response(notes_to_midi(notes, bpm=bpm, program=program, track_name=title), media_type="audio/midi",
                         headers={"Content-Disposition": f'attachment; filename="{safe}.mid"'})

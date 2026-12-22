@@ -82,7 +82,7 @@ def get_usr(audio_id: str) -> USR:
 def delete_audio(audio_id: str) -> None:
     from app.core.errors import FreeWaveError
 
-    if any((j := jobs.get(audio_id, kind)) and j.state in ("queued", "running") for kind in ("analysis", "separation")):
+    if any((j := jobs.get(audio_id, kind)) and j.state in ("queued", "running") for kind in jobs.KINDS):
         raise FreeWaveError("This recording is still being processed; delete it when the job has finished.")
     with pipeline.lock(audio_id):
         storage.delete(audio_id)

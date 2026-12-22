@@ -22,7 +22,8 @@ from pydantic import BaseModel
 
 logger = logging.getLogger("freewave.jobs")
 
-JobKind = Literal["analysis", "separation"]
+JobKind = Literal["analysis", "separation", "speech"]
+KINDS: tuple[JobKind, ...] = ("analysis", "separation", "speech")
 JobState = Literal["queued", "running", "done", "error"]
 
 

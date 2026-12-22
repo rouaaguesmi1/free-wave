@@ -21,7 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-USR_VERSION = "1.1.0"
+USR_VERSION = "1.2.0"
 
 Confidence = float  # documented as 0..1; validated with Field(ge=0, le=1) where it is set
 
@@ -271,10 +271,100 @@ class VisualParameters(StrictModel):
     geometry: Literal["sphere", "torus", "lattice", "spiral"]
 
 
+# --------------------------------------------------------------------------- voice and speech
+
+
+class SpeakingPitch(StrictModel):
+    """Statistics of the voiced pitch track. Describes the sound, never the speaker."""
+
+    median_hz: float
+    low_hz: float = Field(description="5th percentile of voiced pitch")
+    high_hz: float = Field(description="95th percentile of voiced pitch")
+    range_semitones: float = Field(description="Between low_hz and high_hz")
+    variability_semitones: float = Field(description="Standard deviation of pitch around the median")
+    voiced_fraction: float = Field(ge=0, le=1, description="Share of speaking time with a pitch")
+    confidence: float = Field(ge=0, le=1)
+
+
+class Phrase(StrictModel):
+    """A stretch of speech between pauses, with the direction of its final pitch movement."""
+
+    start_s: float
+    end_s: float
+    median_hz: float | None
+    final_slope_st_per_s: float | None = Field(description="Pitch slope over the final voiced stretch (last syllable or two, at most 0.5 s)")
+    contour: Literal["rising", "falling", "level", "unvoiced"]
+
+
+class Pause(StrictModel):
+    start_s: float
+    end_s: float
+
+
+class SpeakingRate(StrictModel):
+    syllables: int = Field(ge=0, description="Syllable nuclei: voiced intensity peaks")
+    speaking_time_s: float = Field(description="Duration minus pauses")
+    articulation_rate: float = Field(description="Syllables per second of speaking time")
+    speech_rate: float = Field(description="Syllables per second of the whole recording")
+    pause_count: int = Field(ge=0)
+    pause_total_s: float
+    confidence: float = Field(ge=0, le=1)
+
+
+class Formants(StrictModel):
+    f1_hz: float
+    f2_hz: float
+    f3_hz: float | None
+    frames: int = Field(ge=0, description="Voiced frames with a usable LPC estimate")
+    confidence: float = Field(ge=0, le=1)
+
+
+class VowelPoint(StrictModel):
+    time_s: float
+    f1_hz: float
+    f2_hz: float
+
+
+class VoiceFeatures(StrictModel):
+    method: str
+    pitch: SpeakingPitch | None = None
+    phrases: list[Phrase] = []
+    pauses: list[Pause] = []
+    rate: SpeakingRate
+    formants: Formants | None = None
+    vowel_points: list[VowelPoint] = Field(default=[], description="F1/F2 of sampled voiced frames (at most 600)")
+    notes: list[str] = Field(default=[], description="What the estimates rest on and where they are unreliable")
+
+
+class SpokenWord(StrictModel):
+    start_s: float
+    end_s: float
+    text: str
+    confidence: float = Field(ge=0, le=1)
+
+
+class SpeechSegment(StrictModel):
+    start_s: float
+    end_s: float
+    text: str
+    confidence: float = Field(ge=0, le=1, description="exp(mean token log-probability)")
+    words: list[SpokenWord] = []
+
+
+class SpeechTranscript(StrictModel):
+    engine: str = Field(description="e.g. faster-whisper")
+    model: str = Field(description="Whisper model size: tiny, base or small")
+    language: str = Field(description="ISO 639-1 code, detected or chosen")
+    language_confidence: float | None = Field(ge=0, le=1, description="None when the language was chosen")
+    text: str
+    segments: list[SpeechSegment] = []
+    note: str
+
+
 # --------------------------------------------------------------------------- root
 
 
-Stage = Literal["signal", "frequency", "musical", "timbre", "emotion", "visual", "separation"]
+Stage = Literal["signal", "frequency", "musical", "timbre", "emotion", "visual", "separation", "voice", "speech"]
 
 
 class USR(StrictModel):
@@ -289,4 +379,6 @@ class USR(StrictModel):
     separation: Separation | None = None
     emotional_features: EmotionalFeatures | None = None
     visual_parameters: VisualParameters | None = None
+    voice: VoiceFeatures | None = None
+    speech: SpeechTranscript | None = None
     artifacts: list[ArtifactRef] = []

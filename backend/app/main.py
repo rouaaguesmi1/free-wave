@@ -7,7 +7,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import audio, insights, instruments, jobs, music, projects, translate, wave
+from app.api import audio, insights, instruments, jobs, music, projects, speech, translate, wave
 from app.core.config import settings
 from app.core.errors import install_error_handlers
 from app.schemas.usr import USR_VERSION
@@ -30,7 +30,7 @@ app.add_middleware(
 install_error_handlers(app)
 
 for router in (audio.router, music.router, wave.router, instruments.router, insights.router, translate.router,
-               projects.router, jobs.router):
+               projects.router, jobs.router, speech.router):
     app.include_router(router)
 
 

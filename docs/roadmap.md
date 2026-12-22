@@ -12,6 +12,7 @@ The six phases in the README are built: every lab works end to end on the bundle
 | 4 Instrument intelligence | Envelope, harmonic fingerprint, inharmonicity, vibrato, family estimates with evidence, spectral separation, stem mixer, optional Demucs |
 | 5 Emotion and visuals | Valence/arousal with timeline and evidence, eight mood dimensions, 3D universe driven by the recording or the microphone |
 | 6 Translation | Text and symbol mappings, melody rendering, round trip through the analyser, project bundle export |
+| Voice and speech | Local Whisper transcripts with word times and TXT/SRT/VTT export; intonation, phrases, pauses, speaking rate, formants and a vowel chart |
 
 ## Limits removed since the first release
 
@@ -43,6 +44,9 @@ Time still grows with length (about 0.1 s of engine time per second of audio for
 ### Readable long transcriptions
 The piano roll used to draw the whole recording at once, and the score rendered every bar, so an hour of notes was unreadable and slow. Now the piano roll shows a 30-second window that follows the playhead (with Earlier and Later controls; recordings under 45 seconds are shown whole), and the score pages through 16 bars at a time, with a jump to the bars at the playhead.
 
+### Speech
+A microphone recording could be analysed as music but not read as speech. The Voice Lab now transcribes it on the same machine with Whisper (optional install, model chosen per transcription) and measures the voice: intonation, phrase endings, pauses, pace and vowels.
+
 ## Next
 
 ### 1. Time signatures and rhythm
@@ -67,7 +71,10 @@ The piano roll used to draw the whole recording at once, and the score rendered 
 ## Not planned
 
 - **Emotion as a claim about listeners.** Mood stays a description of acoustic character, with its disclaimer.
+- **Guessing who is speaking.** No sex, gender, age, identity, health or emotion-of-the-speaker inference from a voice, and no speaker identification.
 - **A mandatory ML stack.** Heavy models stay optional; the default install must run on an ordinary laptop.
+
+- **Phoneme alignment.** Vowel points come from all clear vowel frames; aligning them to the transcript's phonemes would label each point with its vowel.
 
 ## Known and accepted
 

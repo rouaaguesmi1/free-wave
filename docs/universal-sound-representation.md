@@ -2,7 +2,7 @@
 
 The USR is one JSON document per recording that holds everything Free-Wave knows about it. Every lab reads it; every analysis stage adds to it. It is defined in `backend/app/schemas/usr.py` (Pydantic), exported to `shared/schemas/usr.schema.json`, and generated into `frontend/lib/usr.d.ts`.
 
-Current version: **1.1.0** (`usr_version`).
+Current version: **1.2.0** (`usr_version`).
 
 ## Principles
 
@@ -26,6 +26,8 @@ USR
 ├── emotional_features  emotion stage: valence/arousal, label, dimensions, timeline
 ├── visual_parameters   visual stage: palette, geometry, energy, pulse
 ├── separation          separation stage (on demand): method, stems[]
+├── voice               voice stage (on demand): pitch, phrases, pauses, rate, formants, vowel points
+├── speech              speech stage (on demand): Whisper transcript with word times
 └── artifacts[]         other files served for this recording
 ```
 
@@ -80,9 +82,25 @@ Palette and `base_hue` from the key on the circle of fifths (minor keys opposite
 
 `method` (`spectral` or `demucs`), a `note` on what that method can and cannot do, and `stems[]` with name, description, level and URL.
 
+### `voice` (stage `voice`, on demand; needs `frequency`)
+
+Measurements of a speaking voice. They describe the sound, never the speaker: nothing about sex, gender, age, identity or health is inferred or stored.
+
+- `pitch`: `median_hz`, `low_hz` and `high_hz` (5th and 95th percentile of voiced frames), `range_semitones`, `variability_semitones` (standard deviation around the median), `voiced_fraction`, `confidence`. `null` when there is no steady voiced pitch.
+- `phrases[]`: `start_s`, `end_s`, `median_hz`, `final_slope_st_per_s` and `contour` (`rising`, `falling`, `level`, or `unvoiced` when the end has no pitch).
+- `pauses[]`: `start_s`, `end_s` for silences of at least 0.25 s between phrases.
+- `rate`: `syllables`, `speaking_time_s`, `articulation_rate` (syllables per second of speaking), `speech_rate` (per second including pauses), `pause_count`, `pause_total_s`, `confidence`.
+- `formants`: medians of `f1_hz`, `f2_hz`, `f3_hz` over clear vowel frames, with the frame count and a confidence; `vowel_points[]` (`time_s`, `f1_hz`, `f2_hz`, at most 600) for the vowel chart.
+- `method` and `notes[]`: how each value was measured and when it is unreliable.
+
+### `speech` (stage `speech`, on demand)
+
+`engine` (`faster-whisper`), `model` (`tiny`, `base` or `small`), `language` and `language_confidence` (`null` when the language was chosen rather than detected), the full `text`, `segments[]` (`start_s`, `end_s`, `text`, `confidence`, `words[]` with `text`, `start_s`, `end_s`, `confidence`) and a `note` on what Whisper can get wrong.
+
 ## Versioning
 
 - Additive, optional fields: bump the patch or minor version; old documents still validate.
 - Renamed or removed fields, or changed meanings: bump the major version and re-run analysis (`force: true`) on stored recordings.
 - 1.1.0 (additive): `NoteEvent.voice`, `musical_features.edited_notes`. 1.0.0 documents still validate; their notes read as `melody`.
+- 1.2.0 (additive): `voice`, `speech`, and the stages of the same names. 1.1.0 documents still validate; both read as `null`.
 - After any change: `python scripts/export_schema.py` in `backend/`, then `npm run types` in `frontend/`.

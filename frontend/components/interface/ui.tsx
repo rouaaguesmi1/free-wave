@@ -132,12 +132,12 @@ export function Select({
   options: { value: string; label: string }[];
 }) {
   return (
-    <label className="flex flex-col gap-1 text-sm text-muted">
+    <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm text-muted">
       {label}
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-[var(--radius-control)] border border-grid bg-panel px-2.5 py-2 text-porcelain hover:border-grid-strong"
+        className="max-w-full rounded-[var(--radius-control)] border border-grid bg-panel px-2.5 py-2 text-porcelain hover:border-grid-strong"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>

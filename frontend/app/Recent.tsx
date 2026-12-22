@@ -39,13 +39,13 @@ export function Recent() {
         <ul className="divide-y divide-grid border-y border-grid">
           {items.slice(0, 6).map((a) => (
             <li key={a.audio_id}>
-              <Link href={`/sound-lab?id=${a.audio_id}`} className="group grid grid-cols-[1fr_auto] gap-x-6 py-3">
+              <Link href={`${voiceOnly(a.stages_completed) ? "/voice-lab" : "/sound-lab"}?id=${a.audio_id}`} className="group grid grid-cols-[1fr_auto] gap-x-6 py-3">
                 <span className="truncate text-porcelain group-hover:text-phosphor">{a.source}</span>
                 <span className="tabular text-right text-sm text-muted">{formatDuration(a.duration_s)}</span>
                 <span className="text-xs text-faint">
                   {ORIGIN[a.origin] ?? a.origin}, {formatDate(a.created_at)}
                 </span>
-                <span className="text-right text-xs text-faint">{a.stages_completed.includes("visual") ? "Analysed" : "Not analysed yet"}</span>
+                <span className="text-right text-xs text-faint">{status(a.stages_completed)}</span>
               </Link>
             </li>
           ))}
@@ -61,4 +61,17 @@ export function Recent() {
       ) : null}
     </section>
   );
+}
+
+/** What has been done to a recording, in the words of the labs that did it. */
+function status(stages: string[]): string {
+  if (stages.includes("visual")) return stages.includes("speech") ? "Analysed and transcribed" : "Analysed";
+  if (stages.includes("speech")) return "Transcribed";
+  if (stages.includes("voice")) return "Voice measured";
+  return stages.some((s) => s !== "signal") ? "Partly analysed" : "Not analysed yet";
+}
+
+/** Recordings only looked at in the Voice Lab reopen there. */
+function voiceOnly(stages: string[]): boolean {
+  return !stages.includes("visual") && (stages.includes("voice") || stages.includes("speech"));
 }

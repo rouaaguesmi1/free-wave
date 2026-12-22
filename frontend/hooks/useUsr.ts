@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api, ApiError, type Job, type JobKind } from "@/lib/api";
+import { api, ApiError, type Job, type JobKind, type WhisperModel } from "@/lib/api";
 import type { USR } from "@/lib/usr";
 
 /** What a running job is doing, for progress displays. */
@@ -27,6 +27,8 @@ export type UsrState = {
   analyze: (stages?: string[], label?: string) => Promise<USR | null>;
   /** Separate the recording into stems as a background job. */
   separate: (method?: "spectral" | "demucs") => Promise<USR | null>;
+  /** Write down the recording's speech (Whisper, on the engine) as a background job. */
+  transcribe: (model: WhisperModel, language: string | null) => Promise<USR | null>;
   /** Run an arbitrary request that returns a fresh USR. */
   run: (label: string, task: () => Promise<USR>) => Promise<USR | null>;
 };
@@ -41,12 +43,18 @@ const STAGE_NAMES: Record<string, string> = {
   emotion: "mood",
   visual: "visual mapping",
   separation: "separating stems",
+  voice: "voice measurements",
 };
 const POLL_MS = 800;
+const VERBS: Record<JobKind, string> = { analysis: "Analysing", separation: "Separating", speech: "Transcribing" };
 
 function describe(job: Job, verb: string): string {
   if (job.state === "queued") return `${verb}: waiting for the engine`;
   if (job.kind === "separation") return `${verb}…`;
+  if (job.kind === "speech") {
+    if (job.stage !== "speech") return `${verb}: loading the Whisper model (downloaded once, the first time)`;
+    return `${verb}: ${Math.round((100 * job.stages_done) / Math.max(1, job.stages_total))} % of the recording`;
+  }
   if (!job.stage || !job.stages_total) return `${verb}: starting…`;
   const stage = STAGE_NAMES[job.stage] ?? job.stage;
   return `${verb}: ${stage} (${Math.min(job.stages_done + 1, job.stages_total)} of ${job.stages_total})`;
@@ -88,7 +96,11 @@ export function useUsr(id: string | null): UsrState {
   );
 
   const startJob = useCallback(
-    async (kind: JobKind, verb: string, body: { stages?: string[]; method?: "spectral" | "demucs" }) => {
+    async (
+      kind: JobKind,
+      verb: string,
+      body: { stages?: string[]; method?: "spectral" | "demucs"; model?: WhisperModel; language?: string | null },
+    ) => {
       if (!id) return null;
       setRunError(null);
       try {
@@ -115,7 +127,7 @@ export function useUsr(id: string | null): UsrState {
       .then((list) => {
         for (const job of list) {
           if (!cancelled && (job.state === "queued" || job.state === "running")) {
-            follow(job, job.kind === "analysis" ? "Analysing" : "Separating").catch((e: Error) => setRunError(e.message));
+            follow(job, VERBS[job.kind]).catch((e: Error) => setRunError(e.message));
           }
         }
       })
@@ -153,6 +165,11 @@ export function useUsr(id: string | null): UsrState {
     [startJob],
   );
 
+  const transcribe = useCallback(
+    (model: WhisperModel, language: string | null) => startJob("speech", "Transcribing", { model, language }),
+    [startJob],
+  );
+
   const shown = loaded && id && loaded.id === id ? loaded : null;
   const activeProgress = progress && progress.id === id ? progress : null;
   return {
@@ -164,6 +181,7 @@ export function useUsr(id: string | null): UsrState {
     setUsr,
     analyze,
     separate,
+    transcribe,
     run,
   };
 }

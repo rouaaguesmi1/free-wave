@@ -36,16 +36,16 @@ Every lab reads one USR per recording, so a recording analysed in the Sound Lab 
 Stages are registered with their prerequisites and resolved in dependency order:
 
 ```
-signal → frequency → musical → timbre → emotion → visual        separation (on demand)
+signal → frequency → musical → timbre → emotion → visual        separation, voice, speech (on demand)
 ```
 
-`POST /api/audio/analyze` runs every stage except separation unless told otherwise; a stage already listed in `stages_completed` is skipped unless `force` is set. The USR is written to disk after each stage, so a failure part-way keeps the work already done. Expensive intermediates (the pYIN f0 track, the STFT) are cached per recording in `cache/`.
+`POST /api/audio/analyze` runs every stage except the on-demand ones (separation, voice, speech) unless told otherwise; a stage already listed in `stages_completed` is skipped unless `force` is set. The USR is written to disk after each stage, so a failure part-way keeps the work already done. Expensive intermediates (the pYIN f0 track, the STFT) are cached per recording in `cache/`.
 
 Frame-local work runs over 60-second overlapping blocks (`engines/signal/blocks.py`), so memory stays flat however long the recording is; see [signal-processing.md](signal-processing.md#long-recordings-signalblockspy).
 
 ### Background jobs
 
-An hour of audio takes minutes to analyse, so the interface never waits on one long request. `POST /api/jobs` (`{audio_id, kind: "analysis" | "separation", stages?, force?, method?}`) queues the work and returns `202` with a job; `GET /api/jobs/{audio_id}/{kind}` reports `state` (`queued`, `running`, `done`, `error`), the current `stage`, `stages_done` of `stages_total`, and a rough `estimated_s`. `useUsr` polls it, shows the progress, and picks a running job back up after a reload by listing `GET /api/jobs/{audio_id}` (an empty list when there is none).
+An hour of audio takes minutes to analyse, so the interface never waits on one long request. `POST /api/jobs` (`{audio_id, kind: "analysis" | "separation" | "speech", stages?, force?, method?, model?, language?}`) queues the work and returns `202` with a job; `GET /api/jobs/{audio_id}/{kind}` reports `state` (`queued`, `running`, `done`, `error`), the current `stage`, `stages_done` of `stages_total`, and a rough `estimated_s`. `useUsr` polls it, shows the progress, and picks a running job back up after a reload by listing `GET /api/jobs/{audio_id}` (an empty list when there is none).
 
 - Jobs run one at a time in a worker thread (`services/jobs.py`): each is CPU- and memory-bound, so two at once would only compete.
 - Starting a job that is already running returns the running one.
@@ -82,7 +82,7 @@ Ingest and separation check free disk space before writing (`storage.require_spa
 
 ### Optional heavy engines
 
-Demucs (neural separation) is detected at runtime. If it is not installed, `GET /api/instruments/engines` says so and the Instrument Lab offers only spectral separation. Nothing else depends on machine-learning packages.
+Demucs (neural separation) is detected at runtime. If it is not installed, `GET /api/instruments/engines` says so and the Instrument Lab offers only spectral separation. Speech to text works the same way. faster-whisper (`requirements-speech.txt`, about 400 MB with CTranslate2 and onnxruntime, no PyTorch) is imported only when a transcription starts; `GET /api/speech/engines` reports whether it is installed and which models are already downloaded, and the Voice Lab shows the install command when it is not. A model is fetched from Hugging Face the first time it is used, into the Hugging Face cache, after a free-space check; it is loaded once per process and kept. Audio is decoded by Free-Wave and handed to Whisper as 16 kHz samples, so Whisper's own decoder (PyAV) is never used. Nothing else depends on machine-learning packages.
 
 ## Frontend
 
@@ -92,6 +92,7 @@ Demucs (neural separation) is detected at runtime. If it is not installed, `GET 
 | `components/interface/` | Rack navigation, buttons, readouts, `LabFrame` (recording picker, loading, "analyse first" states). |
 | `components/visualizations/` | Canvas scopes, the dashboard hero trace, the three.js universe. |
 | `components/music/`, `components/audio/` | Piano roll, sheet music (OSMD), intake and microphone, transport, stem mixer. |
+| `components/voice/` | Intonation trace, transcript that follows the playhead, vowel chart. |
 | `hooks/` | `useSelectedAudio` (URL `?id=` or last opened), `useUsr` (fetch, background jobs with progress), `useAudioPlayer`. |
 | `lib/` | API client, note maths, Web Audio synth, formatting, colour maps, generated USR types. |
 

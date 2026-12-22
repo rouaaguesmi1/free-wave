@@ -373,6 +373,51 @@
       "title": "FeatureSeries",
       "type": "object"
     },
+    "Formants": {
+      "additionalProperties": false,
+      "properties": {
+        "f1_hz": {
+          "title": "F1 Hz",
+          "type": "number"
+        },
+        "f2_hz": {
+          "title": "F2 Hz",
+          "type": "number"
+        },
+        "f3_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "F3 Hz"
+        },
+        "frames": {
+          "description": "Voiced frames with a usable LPC estimate",
+          "minimum": 0,
+          "title": "Frames",
+          "type": "integer"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "f1_hz",
+        "f2_hz",
+        "f3_hz",
+        "frames",
+        "confidence"
+      ],
+      "title": "Formants",
+      "type": "object"
+    },
     "FrequencyFeatures": {
       "additionalProperties": false,
       "properties": {
@@ -820,6 +865,81 @@
       "title": "NoteEvent",
       "type": "object"
     },
+    "Pause": {
+      "additionalProperties": false,
+      "properties": {
+        "start_s": {
+          "title": "Start S",
+          "type": "number"
+        },
+        "end_s": {
+          "title": "End S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s"
+      ],
+      "title": "Pause",
+      "type": "object"
+    },
+    "Phrase": {
+      "additionalProperties": false,
+      "description": "A stretch of speech between pauses, with the direction of its final pitch movement.",
+      "properties": {
+        "start_s": {
+          "title": "Start S",
+          "type": "number"
+        },
+        "end_s": {
+          "title": "End S",
+          "type": "number"
+        },
+        "median_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median Hz"
+        },
+        "final_slope_st_per_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Pitch slope over the final voiced stretch (last syllable or two, at most 0.5 s)",
+          "title": "Final Slope St Per S"
+        },
+        "contour": {
+          "enum": [
+            "rising",
+            "falling",
+            "level",
+            "unvoiced"
+          ],
+          "title": "Contour",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s",
+        "median_hz",
+        "final_slope_st_per_s",
+        "contour"
+      ],
+      "title": "Phrase",
+      "type": "object"
+    },
     "Separation": {
       "additionalProperties": false,
       "properties": {
@@ -845,6 +965,112 @@
         "note"
       ],
       "title": "Separation",
+      "type": "object"
+    },
+    "SpeakingPitch": {
+      "additionalProperties": false,
+      "description": "Statistics of the voiced pitch track. Describes the sound, never the speaker.",
+      "properties": {
+        "median_hz": {
+          "title": "Median Hz",
+          "type": "number"
+        },
+        "low_hz": {
+          "description": "5th percentile of voiced pitch",
+          "title": "Low Hz",
+          "type": "number"
+        },
+        "high_hz": {
+          "description": "95th percentile of voiced pitch",
+          "title": "High Hz",
+          "type": "number"
+        },
+        "range_semitones": {
+          "description": "Between low_hz and high_hz",
+          "title": "Range Semitones",
+          "type": "number"
+        },
+        "variability_semitones": {
+          "description": "Standard deviation of pitch around the median",
+          "title": "Variability Semitones",
+          "type": "number"
+        },
+        "voiced_fraction": {
+          "description": "Share of speaking time with a pitch",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Voiced Fraction",
+          "type": "number"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "median_hz",
+        "low_hz",
+        "high_hz",
+        "range_semitones",
+        "variability_semitones",
+        "voiced_fraction",
+        "confidence"
+      ],
+      "title": "SpeakingPitch",
+      "type": "object"
+    },
+    "SpeakingRate": {
+      "additionalProperties": false,
+      "properties": {
+        "syllables": {
+          "description": "Syllable nuclei: voiced intensity peaks",
+          "minimum": 0,
+          "title": "Syllables",
+          "type": "integer"
+        },
+        "speaking_time_s": {
+          "description": "Duration minus pauses",
+          "title": "Speaking Time S",
+          "type": "number"
+        },
+        "articulation_rate": {
+          "description": "Syllables per second of speaking time",
+          "title": "Articulation Rate",
+          "type": "number"
+        },
+        "speech_rate": {
+          "description": "Syllables per second of the whole recording",
+          "title": "Speech Rate",
+          "type": "number"
+        },
+        "pause_count": {
+          "minimum": 0,
+          "title": "Pause Count",
+          "type": "integer"
+        },
+        "pause_total_s": {
+          "title": "Pause Total S",
+          "type": "number"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "syllables",
+        "speaking_time_s",
+        "articulation_rate",
+        "speech_rate",
+        "pause_count",
+        "pause_total_s",
+        "confidence"
+      ],
+      "title": "SpeakingRate",
       "type": "object"
     },
     "SpectralPeak": {
@@ -890,6 +1116,139 @@
         "cents_offset"
       ],
       "title": "SpectralPeak",
+      "type": "object"
+    },
+    "SpeechSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "start_s": {
+          "title": "Start S",
+          "type": "number"
+        },
+        "end_s": {
+          "title": "End S",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "confidence": {
+          "description": "exp(mean token log-probability)",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "words": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SpokenWord"
+          },
+          "title": "Words",
+          "type": "array"
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s",
+        "text",
+        "confidence",
+        "words"
+      ],
+      "title": "SpeechSegment",
+      "type": "object"
+    },
+    "SpeechTranscript": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "description": "e.g. faster-whisper",
+          "title": "Engine",
+          "type": "string"
+        },
+        "model": {
+          "description": "Whisper model size: tiny, base or small",
+          "title": "Model",
+          "type": "string"
+        },
+        "language": {
+          "description": "ISO 639-1 code, detected or chosen",
+          "title": "Language",
+          "type": "string"
+        },
+        "language_confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None when the language was chosen",
+          "title": "Language Confidence"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "segments": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SpeechSegment"
+          },
+          "title": "Segments",
+          "type": "array"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine",
+        "model",
+        "language",
+        "language_confidence",
+        "text",
+        "segments",
+        "note"
+      ],
+      "title": "SpeechTranscript",
+      "type": "object"
+    },
+    "SpokenWord": {
+      "additionalProperties": false,
+      "properties": {
+        "start_s": {
+          "title": "Start S",
+          "type": "number"
+        },
+        "end_s": {
+          "title": "End S",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s",
+        "text",
+        "confidence"
+      ],
+      "title": "SpokenWord",
       "type": "object"
     },
     "Stem": {
@@ -1131,12 +1490,116 @@
       ],
       "title": "VisualParameters",
       "type": "object"
+    },
+    "VoiceFeatures": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "pitch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpeakingPitch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "phrases": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Phrase"
+          },
+          "title": "Phrases",
+          "type": "array"
+        },
+        "pauses": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Pause"
+          },
+          "title": "Pauses",
+          "type": "array"
+        },
+        "rate": {
+          "$ref": "#/$defs/SpeakingRate"
+        },
+        "formants": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Formants"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "vowel_points": {
+          "default": [],
+          "description": "F1/F2 of sampled voiced frames (at most 600)",
+          "items": {
+            "$ref": "#/$defs/VowelPoint"
+          },
+          "title": "Vowel Points",
+          "type": "array"
+        },
+        "notes": {
+          "default": [],
+          "description": "What the estimates rest on and where they are unreliable",
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "method",
+        "pitch",
+        "phrases",
+        "pauses",
+        "rate",
+        "formants",
+        "vowel_points",
+        "notes"
+      ],
+      "title": "VoiceFeatures",
+      "type": "object"
+    },
+    "VowelPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "time_s": {
+          "title": "Time S",
+          "type": "number"
+        },
+        "f1_hz": {
+          "title": "F1 Hz",
+          "type": "number"
+        },
+        "f2_hz": {
+          "title": "F2 Hz",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time_s",
+        "f1_hz",
+        "f2_hz"
+      ],
+      "title": "VowelPoint",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
     "usr_version": {
-      "default": "1.1.0",
+      "default": "1.2.0",
       "title": "Usr Version",
       "type": "string"
     },
@@ -1153,7 +1616,9 @@
           "timbre",
           "emotion",
           "visual",
-          "separation"
+          "separation",
+          "voice",
+          "speech"
         ],
         "type": "string"
       },
@@ -1250,6 +1715,28 @@
       ],
       "default": null
     },
+    "voice": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VoiceFeatures"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "speech": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SpeechTranscript"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "artifacts": {
       "default": [],
       "items": {
@@ -1271,10 +1758,12 @@
     "separation",
     "emotional_features",
     "visual_parameters",
+    "voice",
+    "speech",
     "artifacts"
   ],
   "title": "USR",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://free-wave.local/schemas/usr/1.1.0"
+  "$id": "https://free-wave.local/schemas/usr/1.2.0"
 }

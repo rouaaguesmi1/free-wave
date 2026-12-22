@@ -98,9 +98,17 @@ export type Oscillator = {
   harmonics?: [number, number][] | null;
 };
 export type ExportFormat = "midi" | "musicxml" | "wav";
-export type JobKind = "analysis" | "separation";
+export type JobKind = "analysis" | "separation" | "speech";
 /** Engine seconds per second of audio on a laptop CPU (mirrors backend/app/api/jobs.py). */
-export const ENGINE_SECONDS_PER_SECOND: Record<JobKind, number> = { analysis: 0.1, separation: 0.08 };
+export const ENGINE_SECONDS_PER_SECOND: Record<JobKind, number> = { analysis: 0.1, separation: 0.08, speech: 0.12 };
+export type WhisperModel = "tiny" | "base" | "small";
+export type SpeechEngines = {
+  available: boolean;
+  install_hint: string | null;
+  default_model: WhisperModel;
+  models: { name: WhisperModel; size_mb: number; downloaded: boolean }[];
+};
+export type TranscriptFormat = "txt" | "srt" | "vtt";
 export type Job = {
   audio_id: string;
   kind: JobKind;
@@ -163,10 +171,20 @@ export const api = {
     request<USR>("/api/translate/wave-to-audio", json({ oscillators, duration_s, analyze: true })),
 
   instrumentEngines: () => request<{ spectral: boolean; demucs: boolean }>("/api/instruments/engines"),
-  startJob: (body: { audio_id: string; kind: JobKind; stages?: string[]; force?: boolean; method?: "spectral" | "demucs" }) =>
+  startJob: (body: {
+    audio_id: string;
+    kind: JobKind;
+    stages?: string[];
+    force?: boolean;
+    method?: "spectral" | "demucs";
+    model?: WhisperModel;
+    language?: string | null;
+  }) =>
     request<Job>("/api/jobs", json(body)),
   job: (id: string, kind: JobKind) => request<Job>(`/api/jobs/${id}/${kind}`),
   jobs: (id: string) => request<Job[]>(`/api/jobs/${id}`),
+  speechEngines: () => request<SpeechEngines>("/api/speech/engines"),
+  transcriptUrl: (id: string, fmt: TranscriptFormat) => `${API_URL}/api/speech/${id}/export/${fmt}`,
   separate: (id: string, method: "spectral" | "demucs" = "spectral") =>
     request<USR>("/api/instruments/separate", json({ audio_id: id, method })),
   emotion: (id: string) => request<EmotionalFeatures>("/api/emotion/analyze", json({ audio_id: id })),

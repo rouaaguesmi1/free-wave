@@ -37,14 +37,23 @@ def _mb(n: int) -> str:
     return f"{n / 2**30:.1f} GB" if n >= 2**30 else f"{max(1, round(n / 2**20))} MB"
 
 
-def require_space(nbytes: int, what: str) -> None:
-    """Refuse up front, with a plain message, when the storage disk cannot hold ``nbytes`` more."""
-    free = shutil.disk_usage(root()).free - SPACE_MARGIN_BYTES
+def require_space(nbytes: int, what: str, where: Path | None = None) -> None:
+    """Refuse up front, with a plain message, when the disk (of the store, or of ``where``) cannot
+    hold ``nbytes`` more."""
+    if where is not None:
+        while not where.exists() and where != where.parent:
+            where = where.parent  # a folder that does not exist yet lives on its nearest parent's disk
+    free = shutil.disk_usage(where or root()).free - SPACE_MARGIN_BYTES
     if nbytes > free:
         raise InsufficientStorageError(
             f"Not enough disk space to {what}: it needs about {_mb(nbytes)} and {_mb(max(0, free))} is free. "
             "Free some space or delete recordings you no longer need, then try again."
         )
+
+
+def download_name(text: str, fallback: str = "free-wave") -> str:
+    """A filename safe for a Content-Disposition header (ASCII letters, digits, - and _)."""
+    return "".join(c if c.isascii() and (c.isalnum() or c in "-_") else "_" for c in text)[:60].strip("_") or fallback
 
 
 def new_id() -> str:

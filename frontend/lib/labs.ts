@@ -1,4 +1,4 @@
-/** The labs, in the order the README introduces them. `glyph` is an SVG path (viewBox 0 0 40 16)
+/** The labs, in the order the README introduces them (the Voice Lab came later and is appended). `glyph` is an SVG path (viewBox 0 0 40 16)
  *  showing each lab's own kind of signal; it doubles as the rack's icon. */
 export type Lab = { href: string; name: string; purpose: string; glyph: string };
 
@@ -45,4 +45,12 @@ export const LABS: Lab[] = [
     purpose: "Translate text and symbols into melodies, then analyse them like any recording.",
     glyph: "M2 4 H12 M2 8 H9 M2 12 H11 M16 8 H22 M20 5 L23 8 L20 11 M28 12 H32 M32 12 V4 M34 10 H38",
   },
+  {
+    href: "/voice-lab",
+    name: "Voice Lab",
+    purpose: "Write down what was said, and measure a speaking voice: pitch, intonation, vowels and pace.",
+    glyph: "M0 10 C3 7 6 6 9 8 S13 11 15 10 M19 9 C22 5 26 4 29 6 M33 9 C35 7 37 4 40 2",
+  },
 ];
+
+export const VOICE_LAB = LABS[7];

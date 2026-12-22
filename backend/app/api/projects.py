@@ -17,9 +17,9 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 @router.get("/{audio_id}/export")
 def export_bundle(audio_id: str) -> Response:
-    """Zip: usr.json, original audio, transcription (MIDI + MusicXML) and any stems."""
+    """Zip: usr.json, original audio, transcription (MIDI + MusicXML), speech transcript and any stems."""
     usr = storage.load_usr(audio_id)
-    base = "".join(c if c.isalnum() or c in "-_" else "_" for c in usr.metadata.source.rsplit(".", 1)[0])[:60]
+    base = storage.download_name(usr.metadata.source.rsplit(".", 1)[0], "recording")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("usr.json", usr.model_dump_json(indent=2))
@@ -33,6 +33,11 @@ def export_bundle(audio_id: str) -> Response:
             zf.writestr(f"music/{base}.musicxml", notes_to_musicxml(
                 notes, bpm=bpm, title=base, key_tonic=mf.key.tonic if mf.key else None,
                 key_mode=mf.key.mode if mf.key else None))
+        if usr.speech is not None:
+            from app.engines.speech.whisper import to_srt, to_text
+
+            zf.writestr(f"speech/{base}-transcript.txt", to_text(usr.speech))
+            zf.writestr(f"speech/{base}-transcript.srt", to_srt(usr.speech))
         stems = storage.audio_dir(audio_id) / "stems"
         if stems.is_dir():
             for stem in sorted(stems.glob("*.wav")):
@@ -43,4 +48,4 @@ def export_bundle(audio_id: str) -> Response:
             "usr.json is the Universal Sound Representation; see shared/schemas/usr.schema.json.\n"
         ))
     return Response(buf.getvalue(), media_type="application/zip",
-                    headers={"Content-Disposition": f'attachment; filename="{base or "free-wave"}-free-wave.zip"'})
+                    headers={"Content-Disposition": f'attachment; filename="{base}-free-wave.zip"'})

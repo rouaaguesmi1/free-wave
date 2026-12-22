@@ -60,7 +60,7 @@ Free-Wave is not simply an audio visualizer.
 It is a universal sound translation and experimentation studio.
 
 <p align="center">
-  <img src="docs/media/dashboard.png" alt="Free-Wave dashboard: the headline 'See what you hear.', a live oscilloscope trace, the list of seven labs and recent recordings.">
+  <img src="docs/media/dashboard.png" alt="Free-Wave dashboard: the headline 'See what you hear.', a live oscilloscope trace, the list of eight labs and recent recordings.">
 </p>
 
 ## 02. Core Philosophy
@@ -92,6 +92,7 @@ flowchart TD
     A3["Text and Words"] --> A
     A4["MIDI and Notes"] --> A
     A5["Instrument Recordings"] --> A
+    A6["Speech"] --> A
 
     B --> C["ANALYSIS ENGINE"]
     C --> D["TRANSLATION ENGINE"]
@@ -101,14 +102,16 @@ flowchart TD
     D --> G["INSTRUMENT LAB"]
     D --> H["EMOTION ENGINE"]
     D --> I["VISUAL ENGINE"]
+    D --> V["VOICE LAB"]
 
     E --> J["INTERACTIVE SOUND EXPERIENCE"]
     F --> J
     G --> J
     H --> J
     I --> J
+    V --> J
 
-    J --> K["EXPORT: AUDIO / MIDI / SHEET MUSIC / VISUALS"]
+    J --> K["EXPORT: AUDIO / MIDI / SHEET MUSIC / SUBTITLES / VISUALS"]
 ```
 
 ## 04. Main Modules
@@ -124,6 +127,7 @@ Every module below is built and running. Each one reads the same analysis of a r
 | 4.5 Emotion Intelligence | Emotion Lab | `/emotion-lab` |
 | 4.6 Visual Universe | Visual Universe | `/visual-universe` |
 | 4.7 Universal Translation | Translation Studio | `/translation-studio` |
+| 4.8 Voice and Speech | Voice Lab | `/voice-lab` |
 
 ### 4.1 Sound Intelligence
 
@@ -356,6 +360,21 @@ Text and symbol sequences become melodies through explicit, deterministic mappin
   <img src="docs/media/translation-studio.png" alt="Translation Studio: a sentence typed into the text box, the mapping controls (syllables, pentatonic major scale, home note D4, piano, 96 BPM), the melody written as note names above each syllable, a piano roll and export buttons.">
 </p>
 
+### 4.8 Voice and Speech
+
+*What was said, and how it was said.*
+
+Speak into the microphone or upload a recording, and the Voice Lab does two separate things with it:
+
+- **Speech to text.** [Whisper](https://github.com/openai/whisper) runs on this machine through [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (CTranslate2, 8-bit on the CPU, no PyTorch). Every word gets a start time and a confidence; the transcript follows the playhead, a click on a word plays from there, and it exports as text, SRT subtitles or WebVTT. Three model sizes: tiny (75 MB), base (145 MB, the default) and small (484 MB, the one to use outside English). The model downloads once, the first time it is used; audio never leaves the machine.
+- **Voice measurements.** The pitch of the voice drawn as intonation, in semitones around the speaker's own median, with phrases, pauses and rising or falling phrase endings; speaking pitch, range and variation; speaking rate in syllables per second; and the vowel resonances (formants F1 to F3) plotted on a vowel chart against reference vowels.
+
+<p align="center">
+  <img src="docs/media/voice-lab.png" alt="Voice Lab: the intonation trace of a spoken English clip with phrase bands, a rising ending on the question and the words under the trace; the Whisper transcript with the word 'rises' highlighted at the playhead and export buttons; voice readings (speaking pitch 176 Hz, range 138 to 224 Hz, 4.4 syllables per second, 3 pauses, formants F1 346, F2 1857, F3 3031 Hz); and a vowel chart with the voice's vowel frames against reference vowels.">
+</p>
+
+The measurements describe the sound, never the person: Free-Wave does not guess sex, gender, age, identity or health from a voice. Whisper can mishear names and rare words, and in noisy or musical recordings it can write words that were not said; words heard with low confidence are drawn fainter. Speech to text is optional (`pip install -r requirements-speech.txt`); without it the voice measurements still work.
+
 ---
 
 ## 05. Universal Sound Representation (USR)
@@ -377,15 +396,17 @@ flowchart LR
     D --> G["Instrument Engine"]
     D --> H["Emotion Engine"]
     D --> I["Visual Engine"]
+    D --> K["Voice and Speech Engines"]
 
     E --> J["Output Adapters"]
     F --> J
     G --> J
     H --> J
     I --> J
+    K --> J
 ```
 
-### USR structure (v1.1.0)
+### USR structure (v1.2.0)
 
 The schema is defined once in Pydantic ([`backend/app/schemas/usr.py`](backend/app/schemas/usr.py)), exported as JSON Schema to [`shared/schemas/usr.schema.json`](shared/schemas/usr.schema.json), and generated into TypeScript types for the frontend. It uses typed models, explicit units, timestamps, confidence values, and versioning.
 
@@ -393,7 +414,7 @@ A real USR, trimmed, for the `chord-progression.wav` example:
 
 ```json
 {
-  "usr_version": "1.1.0",
+  "usr_version": "1.2.0",
   "metadata": {
     "source": "chord-progression.wav",
     "origin": "upload",
@@ -435,6 +456,32 @@ A real USR, trimmed, for the `chord-progression.wav` example:
 }
 ```
 
+A spoken recording opened in the Voice Lab adds two sections (trimmed; real values from the English test clip):
+
+```json
+{
+  "stages_completed": ["signal", "frequency", "voice", "speech"],
+  "voice": {
+    "pitch": { "median_hz": 176, "low_hz": 138, "high_hz": 224, "range_semitones": 8.4, "variability_semitones": 2.4, "confidence": 0.37 },
+    "phrases": ["… 4 phrases: start_s, end_s, median_hz, final_slope_st_per_s, contour (rising / falling / level / unvoiced)"],
+    "rate": { "syllables": 42, "articulation_rate": 4.4, "speech_rate": 3.3, "pause_count": 3, "pause_total_s": 2.2, "confidence": 0.75 },
+    "formants": { "f1_hz": 346, "f2_hz": 1857, "f3_hz": 3031, "frames": 104, "confidence": 0.85 }
+  },
+  "speech": {
+    "engine": "faster-whisper",
+    "model": "base",
+    "language": "en",
+    "language_confidence": 1.0,
+    "text": "Sound is a wave of pressure moving through the air. Can you hear how my voice rises at the end of a question? …",
+    "segments": [
+      { "start_s": 0.0, "end_s": 2.48, "text": "Sound is a wave of pressure moving through the air.", "words": ["… each word with start_s, end_s, confidence"] }
+    ]
+  }
+}
+```
+
+Both are computed only when asked for (they are not part of "Analyse everything"), so music recordings never pay for them.
+
 For large audio files, waveform and spectrogram arrays are stored as separate numerical artifacts rather than embedded directly in JSON; the USR references them by URL.
 
 Full field reference: [docs/universal-sound-representation.md](docs/universal-sound-representation.md).
@@ -456,6 +503,8 @@ Full field reference: [docs/universal-sound-representation.md](docs/universal-so
 | Transcription | pYIN note segmentation (Basic Pitch planned) | Audio-to-MIDI | Built-in |
 | MIDI | mido | MIDI files | Yes |
 | Source Separation | HPSS + band split, Demucs optional | Instrument separation | Built-in, Demucs if installed |
+| Speech to text | faster-whisper (Whisper on CTranslate2, int8, CPU) | Transcripts with word times | Optional install |
+| Voice analysis | pYIN, intensity envelope, LPC formants (NumPy, SciPy, Librosa) | Intonation, pace, vowels | Built-in |
 | Backend | FastAPI | API and orchestration | Yes |
 | Data Validation | Pydantic | USR schemas | Yes |
 | Testing | Pytest + Vitest | Quality assurance | Yes |
@@ -711,6 +760,18 @@ flowchart LR
     U -->|map| V["Visual parameters"]
 ```
 
+### Voice and Speech ✅ (added after the first release)
+
+**Goal:** Read speech the way the other labs read music.
+
+1. Local speech to text with word timestamps, model chosen per transcription.
+2. Intonation, phrases and pauses from the pitch track.
+3. Speaking rate from syllable nuclei.
+4. Formants and a vowel chart.
+5. Transcript export (text, SRT, WebVTT) and inclusion in the project bundle.
+
+**Completion criteria:** A recording made with the microphone can be transcribed and measured on the same machine, without sending audio anywhere.
+
 ---
 
 ## 08. Repository Structure
@@ -727,12 +788,14 @@ free-wave/
 │   │   ├── instrument-lab/
 │   │   ├── emotion-lab/
 │   │   ├── visual-universe/
-│   │   └── translation-studio/
+│   │   ├── translation-studio/
+│   │   └── voice-lab/
 │   │
 │   ├── components/
 │   │   ├── visualizations/      canvas scopes, hero trace, 3D universe
 │   │   ├── audio/               intake, transport, stem mixer
 │   │   ├── music/               piano roll, sheet music
+│   │   ├── voice/               intonation trace, transcript, vowel chart
 │   │   └── interface/           navigation rack, controls, lab frame
 │   │
 │   ├── hooks/                   selected recording, USR loading, audio player
@@ -753,7 +816,9 @@ free-wave/
 │   │       ├── emotion/
 │   │       ├── visualization/
 │   │       ├── wave/
-│   │       └── translation/
+│   │       ├── translation/
+│   │       ├── voice/           intonation, pace, formants
+│   │       └── speech/          Whisper (optional)
 │   │
 │   ├── scripts/                 schema export
 │   └── tests/
@@ -788,7 +853,7 @@ Interactive documentation is served by the backend at `/docs`.
 |---|---|---|
 | POST | `/api/audio/upload` | Upload audio |
 | POST | `/api/audio/analyze` | Analyze recording (all stages, or the ones named) |
-| POST | `/api/jobs` | Start an analysis or separation in the background |
+| POST | `/api/jobs` | Start an analysis, separation or transcription (`kind: "speech"`, with `model` and `language`) in the background |
 | GET | `/api/jobs/{id}/{kind}` | Job progress: state, current stage, estimate |
 | GET | `/api/jobs/{id}` | Every job known for a recording (empty list when none) |
 | GET | `/api/audio` | List recordings |
@@ -817,7 +882,9 @@ Interactive documentation is served by the backend at `/docs`.
 | POST | `/api/translate/symbols` | Symbols to melody |
 | POST | `/api/translate/to-audio` | Render notes to a recording and analyse it |
 | POST | `/api/translate/wave-to-audio` | Render a Wave Lab patch and analyse it |
-| GET | `/api/projects/{id}/export` | Project bundle (zip) |
+| GET | `/api/speech/engines` | Whether speech to text is installed, and which Whisper models are downloaded |
+| GET | `/api/speech/{id}/export/{fmt}` | Download the transcript as `txt`, `srt` or `vtt` |
+| GET | `/api/projects/{id}/export` | Project bundle (zip, with the transcript when there is one) |
 | GET | `/api/health` | Health check |
 
 Errors share one shape: `{"error": {"code": "...", "message": "..."}}`.
@@ -862,6 +929,10 @@ pip install -r requirements.txt
 
 # Optional, for neural source separation (large download, CPU-heavy):
 pip install -r requirements-ml.txt
+
+# Optional, for speech to text in the Voice Lab (about 400 MB, no PyTorch;
+# the Whisper model, 75 to 484 MB, downloads the first time it is used):
+pip install -r requirements-speech.txt
 ```
 
 Start the backend (http://localhost:8000, interactive API docs at `/docs`):
@@ -926,6 +997,7 @@ The recommended implementation order:
 | P2 | Advanced 3D visualization | High | ✅ Done |
 | P3 | Text-to-music | High | ✅ Done |
 | P3 | Universal translation system | High | ✅ Done |
+| P3 | Speech to text and voice analysis | High | ✅ Done (Whisper optional) |
 
 Do not attempt to implement all modules simultaneously.
 
@@ -945,7 +1017,7 @@ Free-Wave involves several non-trivial technical problems.
 | Large recordings | Chunked processing and caching | Every frame-local step in overlapping 60 s blocks; streamed decoding and separation; background jobs with progress. An hour analyses in about 6 min with a 1.5 GB peak; uploads up to 2 h and 1 GB by default, with free disk space checked first |
 | Emotion ambiguity | Multi-feature classification and uncertainty | Evidence, confidence cap and disclaimer |
 | Music notation accuracy | Quantization and musical context | Onset-lag compensation; short gaps held, not written as rests |
-| Translation consistency | Versioned USR and explicit conversion rules | USR v1.1.0; deterministic mappings; round-trip tests |
+| Translation consistency | Versioned USR and explicit conversion rules | USR v1.2.0; deterministic mappings; round-trip tests |
 
 How harmonic ambiguity is handled when a melody is louder than its chords:
 
@@ -998,9 +1070,9 @@ What runs today:
 
 | Suite | Command | Covers |
 |---|---|---|
-| Backend | `python -m pytest` (in `backend/`) | 127 tests: spectrum peaks on synthesised tones, note conversion, pitch and transcription, accompaniment notes under a louder melody, tempo, key, chords, MIDI and grand-staff MusicXML, saved corrections, blocked processing equal to whole-signal results, background jobs, a full disk refused cleanly, synthesis, translation round trips, every API route, path-traversal attempts |
+| Backend | `python -m pytest` (in `backend/`) | 140 tests: spectrum peaks on synthesised tones, note conversion, pitch and transcription, accompaniment notes under a louder melody, tempo, key, chords, MIDI and grand-staff MusicXML, saved corrections, blocked processing equal to whole-signal results, background jobs, a full disk refused cleanly, synthesis, translation round trips, formants, intonation and speaking rate on synthesised vowels, transcripts and subtitle exports, every API route, path-traversal attempts |
 | Schema | `python scripts/export_schema.py --check` (in `backend/`) | The shared USR schema matches the Pydantic models |
-| Frontend | `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` | 17 tests (note maths, the piano-roll window), types against the generated USR, React rules, production build |
+| Frontend | `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` | 26 tests (note maths, the piano-roll window, word timing and joining in transcripts), types against the generated USR, React rules, production build |
 
 Benchmark collection (`scripts/generate_examples.py`), each with known ground truth:
 
@@ -1022,7 +1094,7 @@ Free-Wave can eventually expand into:
 - Mathematical music composition.
 - Interactive sound sculpture.
 - Experimental generative art.
-- Voice and phonetic analysis.
+- Phoneme-level alignment and pronunciation practice.
 - Custom musical symbol languages.
 - Spatial audio visualization.
 - AI-assisted music composition.
@@ -1044,7 +1116,8 @@ flowchart TD
     F --> G["EMOTION ENGINE ✓"]
     G --> H["VISUAL UNIVERSE ✓"]
     H --> I["UNIVERSAL TRANSLATION ✓"]
-    I --> J["COMPLETE SOUND ECOSYSTEM"]
+    I --> V["VOICE AND SPEECH ✓"]
+    V --> J["COMPLETE SOUND ECOSYSTEM"]
 
     style A fill:#54258c,color:#fff
     style J fill:#54258c,color:#fff

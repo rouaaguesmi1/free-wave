@@ -18,7 +18,9 @@ export type Channels = number;
 export type AnalysisSampleRateHz = number;
 export type CreatedAt = string;
 export type Origin = "upload" | "recording" | "generated" | "text";
-export type StagesCompleted = ("signal" | "frequency" | "musical" | "timbre" | "emotion" | "visual" | "separation")[];
+export type StagesCompleted = (
+  "signal" | "frequency" | "musical" | "timbre" | "emotion" | "visual" | "separation" | "voice" | "speech"
+)[];
 export type Units = string;
 export type FrameRateHz = number;
 export type Values = number[];
@@ -164,6 +166,110 @@ export type Turbulence = number;
 export type PulseBpm = number;
 export type ParticleCount = number;
 export type Geometry = "sphere" | "torus" | "lattice" | "spiral";
+export type Method2 = string;
+export type MedianHz1 = number;
+/**
+ * 5th percentile of voiced pitch
+ */
+export type LowHz = number;
+/**
+ * 95th percentile of voiced pitch
+ */
+export type HighHz = number;
+/**
+ * Between low_hz and high_hz
+ */
+export type RangeSemitones = number;
+/**
+ * Standard deviation of pitch around the median
+ */
+export type VariabilitySemitones = number;
+/**
+ * Share of speaking time with a pitch
+ */
+export type VoicedFraction1 = number;
+export type Confidence7 = number;
+export type StartS2 = number;
+export type EndS2 = number;
+export type MedianHz2 = number | null;
+/**
+ * Pitch slope over the final voiced stretch (last syllable or two, at most 0.5 s)
+ */
+export type FinalSlopeStPerS = number | null;
+export type Contour = "rising" | "falling" | "level" | "unvoiced";
+export type Phrases = Phrase[];
+export type StartS3 = number;
+export type EndS3 = number;
+export type Pauses = Pause[];
+/**
+ * Syllable nuclei: voiced intensity peaks
+ */
+export type Syllables = number;
+/**
+ * Duration minus pauses
+ */
+export type SpeakingTimeS = number;
+/**
+ * Syllables per second of speaking time
+ */
+export type ArticulationRate = number;
+/**
+ * Syllables per second of the whole recording
+ */
+export type SpeechRate = number;
+export type PauseCount = number;
+export type PauseTotalS = number;
+export type Confidence8 = number;
+export type F1Hz = number;
+export type F2Hz = number;
+export type F3Hz = number | null;
+/**
+ * Voiced frames with a usable LPC estimate
+ */
+export type Frames = number;
+export type Confidence9 = number;
+export type TimeS1 = number;
+export type F1Hz1 = number;
+export type F2Hz1 = number;
+/**
+ * F1/F2 of sampled voiced frames (at most 600)
+ */
+export type VowelPoints = VowelPoint[];
+/**
+ * What the estimates rest on and where they are unreliable
+ */
+export type Notes1 = string[];
+/**
+ * e.g. faster-whisper
+ */
+export type Engine = string;
+/**
+ * Whisper model size: tiny, base or small
+ */
+export type Model = string;
+/**
+ * ISO 639-1 code, detected or chosen
+ */
+export type Language = string;
+/**
+ * None when the language was chosen
+ */
+export type LanguageConfidence = number | null;
+export type Text = string;
+export type StartS4 = number;
+export type EndS4 = number;
+export type Text1 = string;
+/**
+ * exp(mean token log-probability)
+ */
+export type Confidence10 = number;
+export type StartS5 = number;
+export type EndS5 = number;
+export type Text2 = string;
+export type Confidence11 = number;
+export type Words = SpokenWord[];
+export type Segments = SpeechSegment[];
+export type Note2 = string;
 export type Artifacts = ArtifactRef[];
 
 export interface USR {
@@ -178,6 +284,8 @@ export interface USR {
   separation: Separation | null;
   emotional_features: EmotionalFeatures | null;
   visual_parameters: VisualParameters | null;
+  voice: VoiceFeatures | null;
+  speech: SpeechTranscript | null;
   artifacts: Artifacts;
 }
 /**
@@ -436,6 +544,123 @@ export interface VisualParameters {
   pulse_bpm: PulseBpm;
   particle_count: ParticleCount;
   geometry: Geometry;
+}
+/**
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "VoiceFeatures".
+ */
+export interface VoiceFeatures {
+  method: Method2;
+  pitch: SpeakingPitch | null;
+  phrases: Phrases;
+  pauses: Pauses;
+  rate: SpeakingRate;
+  formants: Formants | null;
+  vowel_points: VowelPoints;
+  notes: Notes1;
+}
+/**
+ * Statistics of the voiced pitch track. Describes the sound, never the speaker.
+ *
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "SpeakingPitch".
+ */
+export interface SpeakingPitch {
+  median_hz: MedianHz1;
+  low_hz: LowHz;
+  high_hz: HighHz;
+  range_semitones: RangeSemitones;
+  variability_semitones: VariabilitySemitones;
+  voiced_fraction: VoicedFraction1;
+  confidence: Confidence7;
+}
+/**
+ * A stretch of speech between pauses, with the direction of its final pitch movement.
+ *
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "Phrase".
+ */
+export interface Phrase {
+  start_s: StartS2;
+  end_s: EndS2;
+  median_hz: MedianHz2;
+  final_slope_st_per_s: FinalSlopeStPerS;
+  contour: Contour;
+}
+/**
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "Pause".
+ */
+export interface Pause {
+  start_s: StartS3;
+  end_s: EndS3;
+}
+/**
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "SpeakingRate".
+ */
+export interface SpeakingRate {
+  syllables: Syllables;
+  speaking_time_s: SpeakingTimeS;
+  articulation_rate: ArticulationRate;
+  speech_rate: SpeechRate;
+  pause_count: PauseCount;
+  pause_total_s: PauseTotalS;
+  confidence: Confidence8;
+}
+/**
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "Formants".
+ */
+export interface Formants {
+  f1_hz: F1Hz;
+  f2_hz: F2Hz;
+  f3_hz: F3Hz;
+  frames: Frames;
+  confidence: Confidence9;
+}
+/**
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "VowelPoint".
+ */
+export interface VowelPoint {
+  time_s: TimeS1;
+  f1_hz: F1Hz1;
+  f2_hz: F2Hz1;
+}
+/**
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "SpeechTranscript".
+ */
+export interface SpeechTranscript {
+  engine: Engine;
+  model: Model;
+  language: Language;
+  language_confidence: LanguageConfidence;
+  text: Text;
+  segments: Segments;
+  note: Note2;
+}
+/**
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "SpeechSegment".
+ */
+export interface SpeechSegment {
+  start_s: StartS4;
+  end_s: EndS4;
+  text: Text1;
+  confidence: Confidence10;
+  words: Words;
+}
+/**
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "SpokenWord".
+ */
+export interface SpokenWord {
+  start_s: StartS5;
+  end_s: EndS5;
+  text: Text2;
+  confidence: Confidence11;
 }
 /**
  * This interface was referenced by `USR`'s JSON-Schema

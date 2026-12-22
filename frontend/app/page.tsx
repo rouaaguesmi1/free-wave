@@ -35,7 +35,7 @@ export default function Home() {
 
       <section className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div>
-          <h2 className="display text-4xl">One sound, seven ways in</h2>
+          <h2 className="display text-4xl">One sound, eight ways in</h2>
           <p className="mt-3 max-w-[40ch] text-muted">
             Every lab reads the same analysis of your recording, the Universal Sound Representation, so moving between
             them never loses information.

@@ -121,3 +121,17 @@ Valence leans on mode (major positive, minor negative, weighted by key confidenc
 ## Visual mapping (`visualization/mapping.py`)
 
 Hue from the key's position on the circle of fifths (relative minor opposite its major), saturation from energy, lightness from brightness, pulse from tempo, turbulence from tension and intensity, particle count from energy, geometry from the dominant character.
+
+## Voice (`voice/analysis.py`)
+
+All of it runs on the existing pYIN track and a 10 ms intensity envelope (40 ms frames); nothing here infers anything about the speaker.
+
+- **Phrases and pauses.** A frame is silent when it is 25 dB below the loud end of the recording (95th percentile), or a quarter of the way up from its quiet end, whichever is higher, and never above -70 dBFS of absolute silence. Silences of 0.25 s or more are pauses; sounding runs of 0.2 s or more are phrases.
+- **Phrase endings.** The last voiced stretch of each phrase, at least 0.15 s and at most 0.5 s, gets a straight-line fit in semitones after a 3-frame median filter. A slope of 4 st/s or more and a change of at least 1 st marks it rising or falling, otherwise level. A fixed 0.5 s window was tried first and called an English question falling, because it reached back into the stressed syllable before the final rise.
+- **Speaking pitch.** Median, 5th and 95th percentile and standard deviation (in semitones) of the voiced frames inside phrases; the percentiles keep a few octave errors from stretching the range.
+- **Speaking rate.** Syllable nuclei are peaks of the intensity envelope in voiced frames, at least 2 dB above their surroundings and 70 ms apart (after de Jong & Wempe, 2009). Articulation rate divides them by speaking time, speech rate by the whole span. Expect an error of about 10 to 20 %; on the English test clip it counted 42 syllables against 42 by hand.
+- **Formants.** Clear vowel frames (voiced, pYIN probability above 0.5, within 15 dB of the loud end) are resampled to 11.025 kHz, pre-emphasised, Hamming-windowed over 25 ms, and fitted with order-10 LPC; the roots with a bandwidth under 400 Hz, between 90 Hz and 5 kHz, are the formants. At most 2000 frames are fitted. Tests on a synthetic source-filter voice recover /ɑ/ within 8 % and /i/ within 15 %.
+
+## Speech (`speech/whisper.py`)
+
+Whisper through faster-whisper: CTranslate2, int8 on the CPU, beam size 5, a voice-activity filter, and word timestamps. Segment confidence is `exp(avg_logprob)`; word confidence is Whisper's word probability. Measured with the base model on this laptop: 1.5 s for 12.6 s of English (word-perfect on a synthetic voice), about 0.12 s per second of audio once the model is loaded. On the French test clip base got most words but misheard some ("une honte de pression" for "une onde de pression"); small is the model offered for languages other than English, about three times slower (not measured here). Pieces Whisper splits off a word (`l` + `'heure`, `Est` + `-ce`) are joined again for display.
