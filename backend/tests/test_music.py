@@ -173,7 +173,7 @@ def test_musicxml_writes_accompaniment_as_chords_on_a_second_staff():
     assert [n.find("pitch/step").text for n in lower] == ["C", "E", "G"]
     assert [n.find("chord") is not None for n in lower] == [False, True, True]
     assert {n.find("type").text for n in lower} == {"whole"}
-    assert m1.find("backup/duration").text == "16"
+    assert m1.find("backup/duration").text == "48"  # 12 divisions per quarter
 
 
 def test_musicxml_ties_a_held_note_under_a_changing_chord():
@@ -187,15 +187,16 @@ def test_musicxml_ties_a_held_note_under_a_changing_chord():
 
 
 def test_musicxml_ends_ringing_chords_on_the_next_chord_change():
-    from app.engines.transcription.musicxml import chord_slices
+    from app.engines.transcription.musicxml import Grid, TimeSignature, chord_slices
 
+    grid = Grid(TimeSignature(4, 4), div_per_s=24.0, origin_s=0.0)  # 120 BPM, 12 divisions per beat
     # C major rings 0.2 s (a 16th and a half) into the G chord at bar 2; G rings past the last bar.
     acc = [_note(m, 0.0, 2.2) for m in (48, 52, 55)] + [_note(m, 2.0, 4.2) for m in (43, 47, 50)]
-    slices = chord_slices(acc, bpm=120, phase=0.0)
-    assert [(s.start, s.length, s.pitches) for s in slices if s.pitches] == [(0, 16, [48, 52, 55]), (16, 16, [43, 47, 50])]
+    slices = chord_slices(acc, grid)
+    assert [(s.start, s.length, s.pitches) for s in slices if s.pitches] == [(0, 48, [48, 52, 55]), (48, 48, [43, 47, 50])]
     # A short note keeps its length: an 8th struck on a change is not a release tail.
-    short = chord_slices([_note(60, 0.0, 0.25), _note(64, 0.0, 2.0)], bpm=120, phase=0.0)
-    assert short[0].length == 2 and short[0].pitches == [60, 64]
+    short = chord_slices([_note(60, 0.0, 0.25), _note(64, 0.0, 2.0)], grid)
+    assert short[0].length == 6 and short[0].pitches == [60, 64]
 
 
 def test_polyphonic_midi_is_split_into_melody_and_accompaniment():
@@ -233,18 +234,18 @@ def test_musicxml_measures_are_full():
     measures = _measures(notes_to_musicxml(notes, bpm=120))
     assert len(measures) == 3  # 10 beats → 3 bars of 4/4
     for m in measures:
-        assert sum(int(d.text) for d in m.iter("duration")) == 16
+        assert sum(int(d.text) for d in m.iter("duration")) == 48
 
 
 def test_musicxml_absorbs_onset_lag_and_articulation_gaps():
     """Quarter notes detected 45 ms late with 50 ms gaps still notate as plain quarters."""
-    from app.engines.transcription.musicxml import quantise
+    from app.engines.transcription.musicxml import make_grid, quantise
 
     notes = [_note(60 + i % 5, i * 0.5 + (0.045 if i else 0.0), i * 0.5 + 0.465) for i in range(8)]
-    timeline = quantise(notes, 120.0)
+    timeline = quantise(notes, make_grid(notes, 120.0))
     assert [e.midi is None for e in timeline] == [False] * 8
-    assert [e.length for e in timeline] == [4] * 8
-    assert [e.start for e in timeline] == [4 * i for i in range(8)]
+    assert [e.length for e in timeline] == [12] * 8
+    assert [e.start for e in timeline] == [12 * i for i in range(8)]
 
 
 def test_musicxml_ties_across_barline():

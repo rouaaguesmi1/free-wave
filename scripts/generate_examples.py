@@ -8,6 +8,9 @@ Every file is synthesised, so its ground truth is known exactly:
     beat-interference.wav  440 Hz + 444 Hz → 4 Hz beating
     drum-groove.wav        kick / snare / hi-hat @ 100 BPM
     mixed-demo.wav         melody + chords + bass + drums (separation demo)
+    waltz.wav              3/4 @ 120 BPM: bass on 1, chords on 2 and 3, a one-beat pickup
+    six-eight.wav          6/8, dotted quarter @ 80 BPM: eighth-note arpeggios in threes
+    triplets.wav           4/4 @ 100 BPM: straight 8ths with 8th-note triplets in some beats
 
 Run from the repo root:  backend/.venv/Scripts/python scripts/generate_examples.py
 """
@@ -70,6 +73,80 @@ def drums(bars: int, bpm: float, rng: np.random.Generator) -> np.ndarray:
     return out
 
 
+def layer(*parts: tuple[list[NoteEvent], str, float]) -> np.ndarray:
+    """Render each (notes, instrument, gain) and mix them."""
+    sigs = [synth.render_notes(ns, sr=SR, instrument=inst) * g for ns, inst, g in parts]
+    n = max(s.size for s in sigs)
+    return sum(np.pad(s, (0, n - s.size)) for s in sigs)
+
+
+def waltz() -> tuple[np.ndarray, list[NoteEvent]]:
+    """3/4 at 120 BPM. Bar 1 starts at 0.5 s, after a one-beat pickup in the melody."""
+    beat, bar0 = 0.5, 0.5
+    roots = [48, 43, 45, 41, 48, 43, 41, 48]  # C G Am F C G F C
+    thirds = {48: [52, 55], 43: [47, 50], 45: [48, 52], 41: [45, 48]}
+    bass, chords = [], []
+    for i, r in enumerate(roots):
+        t = bar0 + 3 * i * beat
+        bass.append(note(r - 12, t, beat * 0.9, 100))
+        for k in (1, 2):
+            chords += [note(m, t + k * beat, beat * 0.6, 55) for m in [r, *thirds[r]]]
+    tune = [(67, 1)] + [(m, d) for bar in [[(72, 2), (71, 1)], [(74, 3)], [(76, 2), (74, 1)], [(72, 3)],
+                                           [(72, 2), (74, 1)], [(76, 1), (74, 1), (71, 1)], [(72, 3)], [(72, 3)]]
+                        for m, d in bar]
+    melody, t = [], 0.0
+    for m, d in tune:
+        melody.append(note(m, t, d * beat * 0.92, 100))
+        t += d * beat
+    return layer((bass, "pluck", 0.7), (chords, "piano", 0.45), (melody, "flute", 0.8)), melody
+
+
+def six_eight() -> tuple[np.ndarray, list[NoteEvent]]:
+    """6/8 with the dotted quarter at 80 BPM: eighths of 0.25 s in groups of three."""
+    e = 0.25
+    roots = [45, 40, 45, 40, 41, 43, 45, 45]  # Am E Am E F G Am Am
+    triad = {45: [45, 48, 52], 40: [44, 47, 52], 41: [45, 48, 53], 43: [43, 47, 50]}  # an octave under the tune
+    bass, arps, melody = [], [], []
+    tune = [[(72, 2), (71, 1), (69, 3)], [(71, 3), (68, 3)], [(69, 2), (71, 1), (72, 3)], [(71, 6)],
+            [(72, 2), (74, 1), (76, 3)], [(74, 2), (72, 1), (71, 3)], [(69, 6)], [(69, 6)]]
+    for i, r in enumerate(roots):
+        t = 6 * i * e
+        bass.append(note(r - 12, t, 6 * e * 0.95, 100))
+        for k in range(6):
+            arps.append(note(triad[r][k % 3], t + k * e, e * 0.8, 50 if k % 3 else 70))
+        u = t
+        for m, d in tune[i]:
+            melody.append(note(m, u, d * e * 0.92, 100))
+            u += d * e
+    return layer((bass, "pluck", 0.7), (arps, "piano", 0.4), (melody, "flute", 0.8)), melody
+
+
+def triplets() -> tuple[np.ndarray, list[NoteEvent]]:
+    """4/4 at 100 BPM; beats marked 3 hold three 8th-note triplets, the rest straight 8ths or quarters."""
+    beat = 0.6
+    bars = [[("q", 72), ("e", 74, 76), ("3", 77, 76, 74), ("q", 72)],
+            [("e", 71, 72), ("q", 74), ("3", 76, 74, 72), ("q", 71)],
+            [("q", 69), ("3", 71, 72, 74), ("e", 76, 74), ("q", 72)],
+            [("h", 72), None, ("q", 67), ("q", 72)]]
+    roots = [48, 43, 45, 48]
+    melody, bass, pads = [], [], []
+    for i, bar in enumerate(bars):
+        t0 = 4 * i * beat
+        bass += [note(roots[i] - 12, t0, beat * 0.9, 100), note(roots[i] - 12, t0 + 2 * beat, beat * 0.9, 90)]
+        pads += [note(m, t0, 4 * beat * 0.97, 50) for m in (roots[i], roots[i] + 4 - (roots[i] == 45), roots[i] + 7)]
+        for b, cell in enumerate(bar):
+            if cell is None:
+                continue
+            t = t0 + b * beat
+            kind, *ms = cell
+            if kind in ("q", "h"):
+                melody.append(note(ms[0], t, (2 if kind == "h" else 1) * beat * 0.92, 100))
+            else:
+                step = beat / (2 if kind == "e" else 3)
+                melody += [note(m, t + k * step, step * 0.9, 100) for k, m in enumerate(ms)]
+    return layer((bass, "pluck", 0.6), (pads, "strings", 0.3), (melody, "flute", 0.8)), melody
+
+
 def main() -> None:
     AUDIO.mkdir(parents=True, exist_ok=True)
     MIDI.mkdir(parents=True, exist_ok=True)
@@ -107,6 +184,11 @@ def main() -> None:
     mix = sum(np.pad(s, (0, n - s.size)) * g for s, g in ((pad_sig, 0.35), (mel_sig, 0.8), (bass_sig, 0.6),
                                                           (drum_sig, 0.5)))
     save("mixed-demo.wav", mix)
+
+    for name, make, bpm in (("waltz", waltz, 120), ("six-eight", six_eight, 120), ("triplets", triplets, 100)):
+        sig, tune = make()
+        save(f"{name}.wav", sig)
+        (MIDI / f"{name}-melody.mid").write_bytes(notes_to_midi(tune, bpm=bpm, track_name=name))
     print(f"Done -> {AUDIO.relative_to(ROOT)} and {MIDI.relative_to(ROOT)}")
 
 

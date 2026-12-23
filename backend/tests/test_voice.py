@@ -134,7 +134,9 @@ def test_voice_stage_runs_on_demand_only(client):
     assert _wait(client, audio_id, "analysis")["state"] == "done"
     usr = client.get(f"/api/audio/{audio_id}").json()
     assert usr["voice"]["pitch"]["median_hz"] == pytest.approx(140, rel=0.03)
-    assert usr["usr_version"] == "1.2.0"
+    from app.schemas.usr import USR_VERSION
+
+    assert usr["usr_version"] == USR_VERSION
 
 
 class FakeWhisper:

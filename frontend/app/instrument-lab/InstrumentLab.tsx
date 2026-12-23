@@ -9,7 +9,7 @@ import { Button, Confidence, Notice, Readout, Section } from "@/components/inter
 import { EnvelopeShape, HarmonicBars } from "@/components/visualizations/TimbreViews";
 import type { UsrState } from "@/hooks/useUsr";
 import { api } from "@/lib/api";
-import { formatHz } from "@/lib/format";
+import { formatHz, formatPercent } from "@/lib/format";
 import { LABS } from "@/lib/labs";
 import type { USR } from "@/lib/usr";
 
@@ -23,41 +23,45 @@ export function InstrumentLab() {
 
 function Lab({ usr, state }: { usr: USR; state: UsrState }) {
   const t = usr.timbre!;
-  const [demucs, setDemucs] = useState(false);
+  const [engines, setEngines] = useState({ demucs: false, learned: true });
+  const demucs = engines.demucs;
   useEffect(() => {
-    api.instrumentEngines().then((e) => setDemucs(e.demucs)).catch(() => {});
+    api.instrumentEngines().then((e) => setEngines({ demucs: e.demucs, learned: e.learned })).catch(() => {});
   }, []);
 
   return (
     <div className="space-y-14">
       <section aria-labelledby="families">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <h2 id="families" className="text-base font-semibold">What it might be</h2>
+        <p className="mt-2 max-w-[68ch] text-sm text-muted">
+          Two separate opinions. The rules reason from attack, sustain, harmonics and vibrato, and show their evidence.
+          The trained model learned from recordings of real instruments but cannot say why it answers as it does. Where
+          they disagree, neither name is settled.
+        </p>
+        <div className="mt-8 grid gap-12 md:grid-cols-2">
           <div>
-            <h2 id="families" className="text-base font-semibold">What it might be</h2>
-            <p className="mt-2 max-w-[44ch] text-sm text-muted">
-              Estimated instrument families, from transparent rules about attack, sustain, harmonics and vibrato. Not a
-              trained classifier: read the evidence, not just the name.
-            </p>
+            <h3 className="text-sm text-faint">By the rules</h3>
+            {usr.instruments.length ? (
+              <ol className="mt-3 space-y-6">
+                {usr.instruments.map((est, i) => (
+                  <li key={est.family} className={i === 0 ? "" : "opacity-80"}>
+                    <p className={i === 0 ? "display text-3xl" : "text-lg text-porcelain"}>{est.family}</p>
+                    <Confidence value={est.confidence} />
+                    {est.evidence.length > 0 && (
+                      <ul className="mt-2 space-y-0.5 text-sm text-muted">
+                        {est.evidence.map((e) => (
+                          <li key={e}>{e}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-3 text-muted">No family stands out for this recording.</p>
+            )}
           </div>
-          {usr.instruments.length ? (
-            <ol className="space-y-6">
-              {usr.instruments.map((est, i) => (
-                <li key={est.family} className={i === 0 ? "" : "opacity-80"}>
-                  <p className={i === 0 ? "display text-4xl" : "text-xl text-porcelain"}>{est.family}</p>
-                  <Confidence value={est.confidence} />
-                  {est.evidence.length > 0 && (
-                    <ul className="mt-2 space-y-0.5 text-sm text-muted">
-                      {est.evidence.map((e) => (
-                        <li key={e}>{e}</li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="text-muted">No family stands out for this recording.</p>
-          )}
+          <LearnedOpinion usr={usr} state={state} available={engines.learned} />
         </div>
       </section>
 
@@ -121,6 +125,70 @@ function Lab({ usr, state }: { usr: USR; state: UsrState }) {
           </>
         )}
       </Section>
+    </div>
+  );
+}
+
+/** Below this probability for its first family, the model's answer is shown as a lean, not a name. */
+const SURE = 0.35;
+
+const shortName = (family: string) => family.replace(/ \(.*\)$/, "").toLowerCase();
+
+function LearnedOpinion({ usr, state, available }: { usr: USR; state: UsrState; available: boolean }) {
+  const learned = usr.instruments_learned;
+  const id = usr.metadata.audio_id;
+  return (
+    <div>
+      <h3 className="text-sm text-faint">By the trained model</h3>
+      {learned == null ? (
+        available ? (
+          <div className="mt-3 space-y-4">
+            <Notice>
+              This recording was analysed before Free-Wave had a trained model. Running it reads the notes already found,
+              takes a second or two, and leaves your score corrections as they are.
+            </Notice>
+            <Button busy={state.busy} onClick={() => state.run("Running the trained model", () => api.recogniseInstruments(id))}>
+              Run the trained model
+            </Button>
+          </div>
+        ) : (
+          <p className="mt-3 text-muted">The engine has no model file, so there is no trained opinion here.</p>
+        )
+      ) : learned.families.length && learned.families[0].probability >= SURE ? (
+        <>
+          <ol className="mt-3 space-y-5">
+            {learned.families.map((f, i) => (
+              <li key={f.family} className={i === 0 ? "" : "opacity-80"}>
+                <p className={i === 0 ? "display text-3xl" : "text-lg text-porcelain"}>{f.family}</p>
+                <Confidence value={f.probability} label="probability" />
+              </li>
+            ))}
+          </ol>
+          <p className="mt-4 text-sm text-muted">
+            {Math.round(learned.agreement * learned.notes_used)} of {learned.notes_used}{" "}
+            {learned.notes_used === 1 ? "note" : "notes"} {learned.notes_used === 1 ? "points" : "point"} to{" "}
+            {shortName(learned.families[0].family)} on their own.
+          </p>
+          <p className="mt-2 max-w-[60ch] text-xs text-faint">{learned.note}</p>
+        </>
+      ) : learned.families.length ? (
+        <>
+          <p className="display mt-3 text-3xl">No clear answer</p>
+          <p className="mt-3 max-w-[60ch] text-sm text-muted">
+            The model leans towards{" "}
+            {learned.families.map((f, i) => (
+              <span key={f.family}>
+                {i > 0 && (i === learned.families.length - 1 ? " and " : ", ")}
+                {shortName(f.family)} <span className="tabular">({formatPercent(f.probability)})</span>
+              </span>
+            ))}
+            , but no family reaches {formatPercent(SURE)}, so read the rules instead.
+          </p>
+          <p className="mt-2 max-w-[60ch] text-xs text-faint">{learned.note}</p>
+        </>
+      ) : (
+        <p className="mt-3 max-w-[60ch] text-muted">{learned.note}</p>
+      )}
     </div>
   );
 }

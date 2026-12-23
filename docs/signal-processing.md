@@ -69,6 +69,27 @@ Limits: it is signal processing, not a trained model. Dense, reverberant mixes a
 
 **Tempo.** librosa's beat tracker on the onset-strength envelope. Its tempo is quantised to whole frames (at this hop, 120 BPM reads as 123.05), so the reported BPM is refined by fitting a straight line through the tracked beat times. Confidence combines beat regularity and how pulsed the onset envelope is. Recordings under 2 s get no tempo.
 
+**Tempo octave.** The tracker prefers tempos near 120 BPM, so music with a slow, strong bass can lock on to the bass period: the 6/8 example read as 40 BPM (one beat per bar) and the triplet example as 50 (one beat per half bar). When the tracked tempo is under 66 BPM and the median gap between onsets is at most half a beat, the beats are tracked again at two or three times the tempo, whichever the averaged tempogram supports more within ±4 %. The gaps include the melody's note starts, because soft attacks barely show in the onset envelope.
+
+## Meter (`transcription/meter.py`)
+
+Beats alone don't say where the bar starts or how many beats it holds. Each tracked beat gets four kinds of evidence:
+
+| Evidence | Measured as | Weight |
+|---|---|---|
+| Chord change | The chord label changes on this beat | 1.0 |
+| Bass onset | A note in the bottom register (10th percentile of pitches + 7 semitones) starts here | 0.7 |
+| Low-frequency jump | Energy under 150 Hz in the 70 ms after the beat against the 70 ms before, in dB (floored at 1 % of the mean energy after beats and clipped to 0–30 dB, so a hit after near-silence doesn't count a hundred times) | 0.7 |
+| Onset accent | Onset strength at the beat | 0.5 |
+
+For bars of 3 and of 4 beats, and every phase within the bar, each feature's mean on the would-be downbeats is compared with its mean elsewhere, divided by the feature's spread. The weighted sum is the grouping score; 4 wins a tie with 3. **Confidence** is that score times `0.5 + 0.5 × placement`, where placement is the best phase's margin over the next best, so a clear bar length with an ambiguous downbeat still reads as unsure. Fewer than 8 beats give no meter.
+
+**Simple or compound.** For each beat, the onsets inside it are placed as a fraction of the beat, and the split is judged with a test that doesn't care about a constant lag: `R_k = |mean(exp(2πi·k·fraction))|` for k = 2, 3 and 4. A beat splits in three when R₃ beats both R₂ and R₄ by 0.15. Detected onsets, melody note starts and accompaniment note starts are judged separately, because each source lags the beat by a different amount and mixing them blurs the thirds. The piece is compound when at least 6 beats are judged and 65 % of them split in three; then the beat is a dotted quarter and the bar is 6/8 (two beats) or 9/8 (three), with 2 winning a tie. A few triplets in a 4/4 piece stay 4/4 and are written as triplets in the score.
+
+Every reading lists its evidence in plain words; for the six-eight example: "chords change on beat 1 in 5 of 6 changes", "low-frequency energy (kick drum, bass) rises 15 dB on beat 1 against 7 dB on the others", "8 of 11 beats split in three (compound time)". On the bundled examples: waltz 3/4 (confidence 0.88, bar 1 at 0.53 s after a one-beat pickup), six-eight 6/8 at 80 dotted-quarter BPM (0.90), triplets 4/4 at 100 (0.90), drum-groove 4/4 (0.33: the kick drum is the only evidence), chord-progression 4/4 (0.90) and mixed-demo 4/4 (0.90).
+
+Limits: a tempo or meter change mid-piece gets one reading for the whole file; 5/4, 7/8 and other odd meters are not considered; with no chords, bass or drums the downbeat rests on accents alone and confidence stays low.
+
 **Key.** Energy-weighted mean chroma (CQT) of the harmonic component (HPSS), correlated with the Krumhansl–Kessler profiles in all 24 keys. No key is reported when the chroma is flat, when fewer than three pitch classes reach 30 % of the strongest, or when the recording is at least 85 % percussive by energy. Relative major/minor pairs share most of their notes, so they are often each other's first alternative.
 
 **Chords.** Read from the accompaniment, per beat:
@@ -82,11 +103,15 @@ Without step 1, a melody louder than its accompaniment dominates every beat's ch
 
 ## Score export (`transcription/musicxml.py`, `midi.py`)
 
-MIDI is written as a type-1 file at the estimated tempo. MusicXML is quantised to 16th notes in 4/4:
+MIDI is written as a type-1 file at the estimated tempo with the meter's time signature (the tempo in quarter notes per minute, so 6/8 at 80 is written as 120); notes stay at their recorded times. MusicXML uses the meter, or 4/4 when there is none:
 
-- The onsets' systematic lag behind the grid (circular mean of their 16th-note phase) is removed before rounding. Detected attacks trail the real ones by 30–50 ms, which at 120 BPM is a third of a 16th.
-- A gap of one 16th or less between notes (or before the final barline) is articulation and is held, not written as a rest.
-- Notes crossing a barline are tied; the key signature comes from the estimated key; the clef from the median pitch.
+- The grid has 12 divisions per quarter note, so both a 16th (3) and an 8th-note triplet (4) land on it.
+- Barlines fall on the meter's downbeats. Notes before the first downbeat go in a pickup bar (bar 0, `implicit="yes"`) holding just the beats they need; whole bars before it are written as full bars.
+- The onsets' systematic lag behind the beat (the median offset of onsets near a beat) is removed before rounding. Detected attacks trail the real ones by 30–50 ms, which at 120 BPM is a third of a 16th.
+- Each beat is snapped either to 16ths or to triplet 8ths. It becomes a triplet beat when the onsets in it sit closer to thirds than to quarters (summed error, margin 0.03 of a beat) and at least one lands within 0.05 of a third, so one late onset doesn't make a triplet and one stray one doesn't break it. Triplets are written with `time-modification` 3:2 and a bracketed 3. In compound time the beat's thirds are plain 8ths.
+- Compound time gets a dotted-quarter metronome mark; the playback tempo stays in quarter notes.
+- A gap of one grid step or less between notes (or before the final barline) is articulation and is held, not written as a rest.
+- Notes crossing a barline are tied; the key signature comes from the estimated key; the upper clef from the median pitch. The lower staff takes the bass clef unless its notes sit mostly at or above middle C (25th percentile ≥ C4).
 - With accompaniment, the part becomes a grand staff: the melody on the upper staff, the accompaniment on the lower one as chords. The lower timeline is cut wherever a note starts or ends; each slice holds the pitches sounding in it, and a pitch held across a cut is tied. Chord tones struck a few milliseconds apart, or released unevenly, are snapped within a 16th to the nearest chord change or barline, so the staff shows the changes rather than slivers. A release that rings up to an 8th past the next chord change or barline ends on it (accompaniment tails last about 0.25 s); a short note struck on a change keeps its length.
 - Note lists without voices (a polyphonic MIDI file, hand-made chords) are split by the skyline rule: a note held mostly under a higher one goes to the accompaniment.
 
@@ -107,6 +132,40 @@ Measured only on clear notes (at least 150 ms, confidence at least 0.3):
 - **Percussive ratio.** Share of energy in the HPSS percussive component.
 
 Families are scored by transparent weighted rules over these numbers, each rule contributing a line of evidence. Pitched families need a voiced recording; voice needs vibrato. Confidence is capped at 0.75. This is a description of timbre, not a trained classifier, and a synthesised flute can honestly score as "synthesizer".
+
+## Learned instrument families (`instruments/learned.py`)
+
+A second opinion from a trained model, shown beside the rules, never instead of them.
+
+**Data.** The NSynth test split (Engel et al. 2017, CC BY 4.0): 4,096 four-second notes at 16 kHz from 53 instruments in 10 families (bass, brass, flute, guitar, keyboard, mallet, organ, reed, string, vocal). Each note is a single instrument playing one pitch in isolation. The dataset is not shipped; `backend/scripts/train_instrument_model.py` documents where to get it.
+
+**Features (101 per note).** A crop from 10 ms before the onset to the end of the note plus 0.1 s, at most 2 s, resampled to 16 kHz. Everything is relative to the crop's peak or its fundamental, so level does not matter:
+
+| Group | Numbers |
+|---|---|
+| Mel spectrum (40 bands, 30 Hz–8 kHz) | mean and spread over active frames, in dB below the loudest |
+| Spectral shape | centroid (median and spread), bandwidth and 85 % roll-off, each as octaves above f0; flatness; flux; zero crossings |
+| Envelope (4 ms grid) | attack (−20 dB to peak), peak position, end level, decay slope after the peak, temporal centroid |
+| Harmonics | levels of harmonics 2–8 relative to the first, from one long FFT |
+| Context | pitch (octaves from A4), crop length |
+
+Training and the app call the same `note_features`.
+
+**Training.** Each note is cut at 0.25, 0.5, 1 and 2 s (onsets jittered by up to 30 ms), and once more each mixed into a chord (one or two other notes of the same instrument within an octave), put over another family 10–20 dB quieter, and put under noise 20–40 dB down: 28,672 rows. The network has one hidden layer (128 ReLU units, dropout 0.5, input noise, weight decay, 10 epochs of Adam). Every family weighs the same, and so does every instrument inside a family, so a family is not defined by whichever instrument has the most notes.
+
+**Evaluation.** Leave one instrument out: 53 models, each scored only on the instrument it did not hear. A random split of notes would score instruments the model had already heard and overstate it. On held-out instruments:
+
+| Measure | Score |
+|---|---|
+| Single notes | 39 % (chance 10 %) |
+| Families weighted equally | 33 % |
+| Instruments, averaging 24 notes as the app does | 47 % |
+| By family | organ 66 %, guitar 54 %, bass 48 %, strings 40 %, brass 37 %, reed 25 %, keyboard 24 %, mallet 17 %, flute 11 %, voice 7 % |
+| Clean / chord / accompanied / noisy | 39 / 38 / 30 / 28 % |
+
+Six settings of size and regularisation all scored 35–40 % per note: the limit is the 53 instruments (two flutes, two voices), not the network. The logits are divided by a temperature (2.8) fitted on the held-out answers, so a stated probability matches how often the model is right on instruments it has not heard.
+
+**In the app.** The timbre stage averages the probabilities over up to 24 clear melody notes and stores the top three, the number of notes, and how many of them pick the same first family. Recordings with more than 60 % percussive energy get no answer (NSynth has no drum kits). The Instrument Lab writes "No clear answer" when the first family is under 35 %. On the bundled examples, which are additive synth tones unlike any real instrument, it rarely gets past that.
 
 ## Separation (`separation/separate.py`)
 
@@ -135,3 +194,13 @@ All of it runs on the existing pYIN track and a 10 ms intensity envelope (40 ms 
 ## Speech (`speech/whisper.py`)
 
 Whisper through faster-whisper: CTranslate2, int8 on the CPU, beam size 5, a voice-activity filter, and word timestamps. Segment confidence is `exp(avg_logprob)`; word confidence is Whisper's word probability. Measured with the base model on this laptop: 1.5 s for 12.6 s of English (word-perfect on a synthetic voice), about 0.12 s per second of audio once the model is loaded. On the French test clip base got most words but misheard some ("une honte de pression" for "une onde de pression"); small is the model offered for languages other than English, about three times slower (not measured here). Pieces Whisper splits off a word (`l` + `'heure`, `Est` + `-ce`) are joined again for display.
+
+## Live pitch (`frontend/lib/yin.ts`, in the browser)
+
+The Sound Lab's live input never reaches the engine. An AudioWorklet averages the microphone in pairs above 32 kHz (48 kHz becomes 24 kHz, enough for pitches up to 2 kHz, at a quarter of the work), keeps the last 1024 samples, and every 512 runs YIN (de Cheveigné and Kawahara, 2002): the difference function, its cumulative-mean normalisation, the first dip under 0.15 (followed to its bottom; otherwise the deepest dip), and parabolic interpolation. That is a reading every 21 ms, over a 43 ms window, for 50 Hz to 2 kHz.
+
+Each reading carries a clarity (1 − the normalised dip) and the level in dBFS. It counts as pitched at clarity 0.8 or more and −60 dBFS or louder. The tuner shows the median of the pitched readings in the last 150 ms, but only when at least half of them are pitched and they agree within a semitone, so a stray frame doesn't move the needle and the reading clears when the note stops. "In tune" means within 5 cents of 12-TET at A4 = 440 Hz.
+
+Measured through Chromium's fake microphone with the bundled examples: `a440.wav` reads A4 at 440.0 Hz within half a second; `c-major-scale.wav` is followed note by note. Unit tests put sines from 82 Hz to 1760 Hz within 2 cents, a 12-harmonic tone and a tone with a weak fundamental at their fundamentals, and run the worklet's own source at 48 and 44.1 kHz.
+
+Limits: one note at a time (a chord gives the strongest common period or a gap), and a voice's breathy or creaky stretches drop under the clarity threshold.

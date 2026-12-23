@@ -82,7 +82,7 @@ Ingest and separation check free disk space before writing (`storage.require_spa
 
 ### Optional heavy engines
 
-Demucs (neural separation) is detected at runtime. If it is not installed, `GET /api/instruments/engines` says so and the Instrument Lab offers only spectral separation. Speech to text works the same way. faster-whisper (`requirements-speech.txt`, about 400 MB with CTranslate2 and onnxruntime, no PyTorch) is imported only when a transcription starts; `GET /api/speech/engines` reports whether it is installed and which models are already downloaded, and the Voice Lab shows the install command when it is not. A model is fetched from Hugging Face the first time it is used, into the Hugging Face cache, after a free-space check; it is loaded once per process and kept. Audio is decoded by Free-Wave and handed to Whisper as 16 kHz samples, so Whisper's own decoder (PyAV) is never used. Nothing else depends on machine-learning packages.
+Demucs (neural separation) is detected at runtime. If it is not installed, `GET /api/instruments/engines` says so and the Instrument Lab offers only spectral separation. Speech to text works the same way. faster-whisper (`requirements-speech.txt`, about 400 MB with CTranslate2 and onnxruntime, no PyTorch) is imported only when a transcription starts; `GET /api/speech/engines` reports whether it is installed and which models are already downloaded, and the Voice Lab shows the install command when it is not. A model is fetched from Hugging Face the first time it is used, into the Hugging Face cache, after a free-space check; it is loaded once per process and kept. Audio is decoded by Free-Wave and handed to Whisper as 16 kHz samples, so Whisper's own decoder (PyAV) is never used. Nothing else depends on machine-learning packages: the trained instrument model is a 56 KB `.npz` read with numpy, trained by `backend/scripts/train_instrument_model.py`.
 
 ## Frontend
 
@@ -93,13 +93,14 @@ Demucs (neural separation) is detected at runtime. If it is not installed, `GET 
 | `components/visualizations/` | Canvas scopes, the dashboard hero trace, the three.js universe. |
 | `components/music/`, `components/audio/` | Piano roll, sheet music (OSMD), intake and microphone, transport, stem mixer. |
 | `components/voice/` | Intonation trace, transcript that follows the playhead, vowel chart. |
-| `hooks/` | `useSelectedAudio` (URL `?id=` or last opened), `useUsr` (fetch, background jobs with progress), `useAudioPlayer`. |
+| `hooks/` | `useSelectedAudio` (URL `?id=` or last opened), `useUsr` (fetch, background jobs with progress), `useAudioPlayer`, `useLivePitch` (microphone → AudioWorklet → frames for the Sound Lab tuner). |
 | `lib/` | API client, note maths, Web Audio synth, formatting, colour maps, generated USR types. |
 
 Things that matter when editing it:
 
 - **Next 16 keeps visited routes mounted but hidden.** Anything that makes sound must stop in a `useLayoutEffect` cleanup, or audio keeps playing after you leave the page.
 - **Browser-only libraries** (three.js, OSMD) load through `next/dynamic` with `ssr: false`.
+- **The live pitch worklet is built from `lib/yin.ts`.** `workletSource()` writes `yin.toString()` into the module it loads from a Blob URL, so the browser and the vitest suite run the same detector. Keep `yin` self-contained: no imports and no module-level names inside it.
 - **`useSearchParams` needs a Suspense boundary**; each page provides one.
 - **React Compiler lint rules are on.** Don't set state synchronously in effects or read refs during render; the hooks show the patterns used instead (state tagged with the id it belongs to, `useSyncExternalStore` for `localStorage` and media queries).
 - **Visual rules** live in [design-system.md](design-system.md).

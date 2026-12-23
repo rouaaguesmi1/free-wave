@@ -71,6 +71,12 @@ We build it in the README's six phases. Each phase has to leave the app working 
 | D34 | **Voice analysis is DSP and on demand** (stage `voice`, not part of "Analyse everything"): speaking-pitch statistics, phrase-final intonation, LPC formants and a vowel chart, syllable nuclei for speaking rate, pauses | Meaningless for music, so it runs only when the Voice Lab asks; no new dependency | A neural voice model |
 | D35 | **No inference of sex, gender, age or identity from the voice** | Pitch and formants overlap widely between people; such labels would be guesses about a person, not measurements of a sound. Vowel references are averages across adult speakers | — |
 | D36 | **A new Voice Lab page** (appended to the rack, so existing lab indices stay put), with its own recorder in the empty state | Speech is a different kind of recording from music: its own display (intonation trace), transcript and readings | Panels inside the Sound Lab |
+| D37 | **Meter from per-beat evidence**: chord changes, accent (onset strength) and bass onsets at each tracked beat, grouped in 3 or 4; beats split in two (simple) or three (compound) from where the off-beat onsets fall | Chords change and basses strike on downbeats far more often than elsewhere, and all three are already measured. Candidates 3/4, 4/4, 6/8, 9/8: 2/4 is written as 4/4 and 12/8 as 6/8, because the audio alone rarely tells those apart | A learned downbeat tracker (madmom: needs a model and an old NumPy) |
+| D38 | **Score grid of 12 divisions per quarter**, snapped beat by beat: 16ths, or 8th-note triplets in a beat whose onsets fit thirds clearly better; compound meters use 16ths of the dotted beat | 12 holds both 16ths (3) and triplet 8ths (4), so one score mixes them; deciding per beat keeps straight passages straight | A global triplet switch |
+| D39 | **Barlines follow the detected downbeats**, with a pickup bar when the music starts before the first downbeat | A bar that begins at second 0 of the file puts every downbeat in the wrong place | Leading rests |
+| D40 | **USR 1.3.0: `musical_features.meter`** (numerator, denominator, beats per bar, subdivision, first downbeat, confidence, evidence); every MusicXML and MIDI export and the render endpoint take it; 4/4 from the start of the file when there is none | Additive; edited notes, imported MIDI and translations keep working without it | — |
+| D41 | **Live pitch runs in the browser**: YIN in an AudioWorklet built from the same `lib/yin.ts` the tests run, decimated to 24 kHz; readings steadied over 150 ms for the tuner | No upload, no latency from the engine, no main-thread jank; one source of truth for the detector | A server-side stream (WebSocket): rejected, it would send the microphone off the machine for no gain |
+| D42 | **Learned instrument families beside the rules**: a 101-feature, one-hidden-layer network in plain numpy (56 KB `.npz`), trained on the NSynth test split (4,096 notes, 53 instruments, CC BY 4.0) with notes cut to 0.25–2 s and mixed into chords, accompaniment and noise; scored leave-one-instrument-out; probabilities calibrated by a temperature fitted on those held-out answers; "No clear answer" below 35 %. USR 1.4.0 adds `instruments_learned` | Training and the app share one feature function; no new dependency; the stated probability matches how often it is right on instruments it never heard | A random split of notes: rejected, it scores the same instruments it trained on and overstates accuracy. Replacing the rules: rejected, the model cannot explain itself and is weaker on synthesised tones. The validation split: no gain, it holds the same 53 instruments |
 
 ---
 
@@ -147,6 +153,32 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Voice Lab page: recorder, intonation trace with phrases and playhead, transcript that follows playback, vowel chart, readings
 - [x] Tests on synthetic voices (known formants, rising and falling glides, syllable trains) and a faked Whisper model; a real run checked locally
 - [x] Docs: README, architecture, signal-processing, USR, roadmap; blueprint steps 12.x
+
+### Phase 9 — Roadmap: time signatures and triplets (requested after Phase 8)
+- [x] Meter engine: beat-strength periodicity (3 or 4), simple or compound, first downbeat, confidence and evidence
+- [x] Tempo octave fix for slow, bass-heavy music (found while testing the 6/8 example)
+- [x] Score: 12-division grid, per-beat triplet snapping, tuplet notation, pickup bar, time signature, compound metronome mark
+- [x] MIDI export with the time signature; MIDI import reads it back
+- [x] USR 1.3.0 `musical_features.meter`; render endpoint takes a meter
+- [x] Music Studio: time signature reading, downbeats in the piano roll, "Bars at the playhead" from the meter; **Read time signature** for recordings analysed before 1.3.0
+- [x] Examples with known meter (a 3/4 waltz, a 6/8 piece, a 4/4 piece with triplets) and tests
+- [x] Docs and blueprint 13.x
+
+### Phase 10 — Roadmap: streaming live analysis
+- [x] YIN detector (`lib/yin.ts`) with tests on synthetic tones, including the worklet's own source
+- [x] AudioWorklet from that source, microphone without echo cancellation or noise suppression, released on leaving the page
+- [x] Sound Lab **Listen live**: tuner (note, cents, Hz, level) and a ten-second pitch and level trace
+- [x] Verified in Edge through a fake microphone (A440, C major scale), at 390 px, and on the production build
+- [x] Docs, README GIF, blueprint 14.x
+
+### Phase 11 — Roadmap: learned instrument recognition
+- [x] NSynth test split streamed into extraction over verified HTTPS (MD5 checked), kept outside OneDrive: 517 MB
+- [x] `learned.note_features` shared by training and the app; `scripts/train_instrument_model.py` (features, evaluate, train)
+- [x] Leave-one-instrument-out evaluation, instrument-balanced weights, a six-setting sweep, calibration (D42)
+- [x] Timbre stage writes `instruments_learned`; `/api/instruments/recognise` fills in older recordings without re-transcribing
+- [x] Instrument Lab: both opinions side by side, "No clear answer" below 35 %, run button for older recordings
+- [x] Tests (9 new), docs, README screenshot, blueprint 15.x
+- [ ] More instruments: NSynth's training split (953 instruments, 22 GB) streamed through feature extraction, which needs no disk space but a long download; waits for the user's go-ahead
 
 ### Phase 7 — Hardening & docs
 - [x] docs/architecture.md, signal-processing.md, universal-sound-representation.md, roadmap.md

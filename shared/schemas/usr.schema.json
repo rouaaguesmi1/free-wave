@@ -590,6 +590,73 @@
       "title": "KeyEstimate",
       "type": "object"
     },
+    "LearnedFamily": {
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "title": "Family",
+          "type": "string"
+        },
+        "probability": {
+          "description": "The model's averaged, calibrated probability",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Probability",
+          "type": "number"
+        }
+      },
+      "required": [
+        "family",
+        "probability"
+      ],
+      "title": "LearnedFamily",
+      "type": "object"
+    },
+    "LearnedInstruments": {
+      "additionalProperties": false,
+      "description": "A trained model's family estimate, shown beside the rule-based ``instruments`` list.",
+      "properties": {
+        "model": {
+          "description": "Model name and version, e.g. nsynth-mlp-1",
+          "title": "Model",
+          "type": "string"
+        },
+        "families": {
+          "default": [],
+          "description": "Up to three families, most probable first",
+          "items": {
+            "$ref": "#/$defs/LearnedFamily"
+          },
+          "title": "Families",
+          "type": "array"
+        },
+        "notes_used": {
+          "minimum": 0,
+          "title": "Notes Used",
+          "type": "integer"
+        },
+        "agreement": {
+          "description": "Share of the notes whose own top family is the first one",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Agreement",
+          "type": "number"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "families",
+        "notes_used",
+        "agreement",
+        "note"
+      ],
+      "title": "LearnedInstruments",
+      "type": "object"
+    },
     "Metadata": {
       "additionalProperties": false,
       "properties": {
@@ -652,6 +719,70 @@
         "origin"
       ],
       "title": "Metadata",
+      "type": "object"
+    },
+    "Meter": {
+      "additionalProperties": false,
+      "description": "How the beats group into bars, and where bar 1 starts.",
+      "properties": {
+        "numerator": {
+          "description": "Top of the time signature, e.g. 3 in 3/4, 6 in 6/8",
+          "maximum": 16,
+          "minimum": 1,
+          "title": "Numerator",
+          "type": "integer"
+        },
+        "denominator": {
+          "description": "Bottom of the time signature: 4 or 8",
+          "title": "Denominator",
+          "type": "integer"
+        },
+        "beats_per_bar": {
+          "description": "Felt beats per bar: 3 in 3/4, 2 in 6/8",
+          "maximum": 8,
+          "minimum": 1,
+          "title": "Beats Per Bar",
+          "type": "integer"
+        },
+        "subdivision": {
+          "description": "simple: beats split in two (quarter-note beats); compound: in three (dotted-quarter beats)",
+          "enum": [
+            "simple",
+            "compound"
+          ],
+          "title": "Subdivision",
+          "type": "string"
+        },
+        "first_downbeat_s": {
+          "description": "Time of the first downbeat (beat 1 of a bar)",
+          "title": "First Downbeat S",
+          "type": "number"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator",
+        "beats_per_bar",
+        "subdivision",
+        "first_downbeat_s",
+        "confidence",
+        "evidence"
+      ],
+      "title": "Meter",
       "type": "object"
     },
     "MoodPoint": {
@@ -739,6 +870,18 @@
           "title": "Beats S",
           "type": "array"
         },
+        "meter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Meter"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Time signature and downbeat; null when there is no steady beat"
+        },
         "transcription_method": {
           "anyOf": [
             {
@@ -788,6 +931,7 @@
         "notes",
         "chords",
         "beats_s",
+        "meter",
         "transcription_method",
         "polyphony_note",
         "edited_notes"
@@ -1599,7 +1743,7 @@
   "additionalProperties": false,
   "properties": {
     "usr_version": {
-      "default": "1.2.0",
+      "default": "1.4.0",
       "title": "Usr Version",
       "type": "string"
     },
@@ -1658,6 +1802,7 @@
         "notes": [],
         "chords": [],
         "beats_s": [],
+        "meter": null,
         "transcription_method": null,
         "polyphony_note": null,
         "edited_notes": null
@@ -1681,6 +1826,17 @@
       },
       "title": "Instruments",
       "type": "array"
+    },
+    "instruments_learned": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LearnedInstruments"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "separation": {
       "anyOf": [
@@ -1755,6 +1911,7 @@
     "musical_features",
     "timbre",
     "instruments",
+    "instruments_learned",
     "separation",
     "emotional_features",
     "visual_parameters",
@@ -1765,5 +1922,5 @@
   "title": "USR",
   "type": "object",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://free-wave.local/schemas/usr/1.2.0"
+  "$id": "https://free-wave.local/schemas/usr/1.4.0"
 }

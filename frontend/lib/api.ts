@@ -1,6 +1,6 @@
 /** Typed client for the Free-Wave FastAPI backend. */
 
-import type { EmotionalFeatures, MusicalFeatures, NoteEvent, USR, VisualParameters } from "./usr";
+import type { EmotionalFeatures, Meter, MusicalFeatures, NoteEvent, USR, VisualParameters } from "./usr";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -163,6 +163,7 @@ export const api = {
     instrument?: string;
     key_tonic?: string | null;
     key_mode?: string | null;
+    meter?: Meter | null;
   }) => (await request<Response>("/api/music/render", { ...json(body), raw: true })).blob(),
 
   waveWav: async (oscillators: Oscillator[], duration_s = 3) =>
@@ -170,7 +171,8 @@ export const api = {
   waveToAudio: (oscillators: Oscillator[], duration_s = 3) =>
     request<USR>("/api/translate/wave-to-audio", json({ oscillators, duration_s, analyze: true })),
 
-  instrumentEngines: () => request<{ spectral: boolean; demucs: boolean }>("/api/instruments/engines"),
+  instrumentEngines: () =>
+    request<{ spectral: boolean; demucs: boolean; learned: boolean }>("/api/instruments/engines"),
   startJob: (body: {
     audio_id: string;
     kind: JobKind;
@@ -185,6 +187,8 @@ export const api = {
   jobs: (id: string) => request<Job[]>(`/api/jobs/${id}`),
   speechEngines: () => request<SpeechEngines>("/api/speech/engines"),
   transcriptUrl: (id: string, fmt: TranscriptFormat) => `${API_URL}/api/speech/${id}/export/${fmt}`,
+  recogniseInstruments: (id: string) =>
+    request<USR>("/api/instruments/recognise", json({ audio_id: id })),
   separate: (id: string, method: "spectral" | "demucs" = "spectral") =>
     request<USR>("/api/instruments/separate", json({ audio_id: id, method })),
   emotion: (id: string) => request<EmotionalFeatures>("/api/emotion/analyze", json({ audio_id: id })),

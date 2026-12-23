@@ -6,10 +6,10 @@ The six phases in the README are built: every lab works end to end on the bundle
 
 | Phase | Delivered |
 |---|---|
-| 1 Foundation | Upload and microphone intake, decoding, waveform, spectrum, spectrogram, framewise features, playback |
-| 2 Musical intelligence | pYIN pitch, note segmentation, tempo and beats, key, chords from the accompaniment, MIDI and MusicXML export, sheet music, note editing |
+| 1 Foundation | Upload and microphone intake, decoding, waveform, spectrum, spectrogram, framewise features, playback, live tuner and pitch trace |
+| 2 Musical intelligence | pYIN pitch, note segmentation, tempo and beats, time signature, key, chords from the accompaniment, MIDI and MusicXML export, sheet music with triplets and pickup bars, note editing |
 | 3 Wave laboratory | Oscillators, harmonic builder, interference and beating, live spectrum, physics readouts, WAV export |
-| 4 Instrument intelligence | Envelope, harmonic fingerprint, inharmonicity, vibrato, family estimates with evidence, spectral separation, stem mixer, optional Demucs |
+| 4 Instrument intelligence | Envelope, harmonic fingerprint, inharmonicity, vibrato, family estimates with evidence, a trained second opinion (NSynth), spectral separation, stem mixer, optional Demucs |
 | 5 Emotion and visuals | Valence/arousal with timeline and evidence, eight mood dimensions, 3D universe driven by the recording or the microphone |
 | 6 Translation | Text and symbol mappings, melody rendering, round trip through the analyser, project bundle export |
 | Voice and speech | Local Whisper transcripts with word times and TXT/SRT/VTT export; intonation, phrases, pauses, speaking rate, formants and a vowel chart |
@@ -47,19 +47,21 @@ The piano roll used to draw the whole recording at once, and the score rendered 
 ### Speech
 A microphone recording could be analysed as music but not read as speech. The Voice Lab now transcribes it on the same machine with Whisper (optional install, model chosen per transcription) and measures the voice: intonation, phrase endings, pauses, pace and vowels.
 
+### Time signatures and triplets
+Scores used to be 4/4 on a 16th-note grid, so a waltz was written across bar lines and triplets came out as dotted rhythms. Now the meter is read from the recording (where chords change, where the bass and kick land, onset accents, and whether beats split in two or three) with its evidence and a confidence. Scores use a 12-division grid that holds both 16ths and 8th-note triplets, choose per beat, start with a pickup bar when the music does, and write 6/8 with a dotted-quarter tempo. MIDI exports carry the time signature, and MIDI imports read it back. On the bundled waltz, 6/8 and triplet examples the signature, tempo and first downbeat are right; a tempo-octave fix stops slow, bass-heavy music being read at half or a third of its tempo. Odd meters (5/4, 7/8) and meter changes inside a piece are not handled. Method: [signal-processing.md](signal-processing.md#meter-transcriptionmeterpy).
+
+### Live microphone analysis
+Live input used to reach only the Visual Universe and the Wave Lab spectrum. **Listen live** in the Sound Lab now shows a tuner (note, cents, frequency, level) and a ten-second pitch trace, measured in the browser by YIN in an AudioWorklet about 47 times a second. Nothing is recorded or uploaded, and leaving the page releases the microphone. Method: [signal-processing.md](signal-processing.md#live-pitch-frontendlibyints-in-the-browser).
+
+### Learned instrument recognition
+Instrument families came only from transparent rules, capped at 75 %. A trained model now gives a second opinion beside them: a small numpy network trained on NSynth's test split (4,096 notes from 53 real instruments, CC BY 4.0), with its probabilities calibrated on instruments it never heard. It names the right one of ten families for 39 % of single notes and 47 % of instruments (chance 10 %), and says "No clear answer" below 35 %. Method: [signal-processing.md](signal-processing.md#learned-instrument-families-instrumentslearnedpy).
+
 ## Next
 
-### 1. Time signatures and rhythm
-**Limit removed:** scores are always 4/4 with a 16th-note grid.
-**Approach:** meter from beat-strength periodicity (accent every 3 vs 4 beats), triplet-aware quantisation when onsets cluster at thirds of a beat.
-
-### 2. Learned instrument recognition
-**Limit removed:** instrument families come from transparent rules, capped at 75 % confidence.
-**Approach:** a small classifier on the existing timbre features plus embeddings, trained on an openly licensed dataset (e.g. NSynth), shipped as an optional engine. The rule-based evidence stays visible beside any learned score.
-
-### 3. Streaming live analysis
-**Limit removed:** live input reaches only the Visual Universe and the Wave Lab spectrum.
-**Approach:** pitch and level from the microphone in an AudioWorklet (YIN in the browser), shown in the Sound Lab as a live tuner and trace.
+### 1. An instrument model trained on more instruments
+**Limit:** the learned model has heard 53 instruments, so it is right on 39 % of notes from instruments it has not heard, and it has no clear answer on most recordings.
+**Approach:** stream NSynth's training split (953 instruments, 289,205 notes, 22 GB) through `scripts/train_instrument_model.py` without storing it, train on it, and report the score on the 53 test instruments, which it shares no instruments with.
+**Waiting on:** a go-ahead for the 22 GB download (about an hour or more). It needs no disk space.
 
 ## Later
 

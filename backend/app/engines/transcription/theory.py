@@ -148,8 +148,41 @@ def mean_tempogram(env: np.ndarray, sr: int) -> np.ndarray:
     return (total / max(count, 1))[:, None]
 
 
-def estimate_tempo(samples: np.ndarray, sr: int,
-                   onset_env: np.ndarray | None = None) -> tuple[TempoEstimate | None, list[float]]:
+SLOW_BPM = 66.0  # below this, check whether the tracker locked onto the bar instead of the beat
+
+
+def _faster_beat(onset_env: np.ndarray, sr: int, bpm: float, note_onsets_s: list[float] | None = None) -> float | None:
+    """A tempo 2 or 3 times faster when the tracked one is really the bar (or half bar).
+
+    A strong bass note on every downbeat can make the bar the loudest periodicity, so a 6/8 at
+    80 BPM reads as 40 and a 4/4 at 100 as 50. When the beat is that slow but the onsets come
+    at least twice per beat, the multiple the tempogram supports more is taken. Soft attacks
+    (a flute, a bowed string) barely show in the onset envelope, so the transcribed note starts
+    count as onsets too.
+    """
+    import librosa
+
+    if not 0 < bpm < SLOW_BPM:
+        return None
+    onsets = librosa.onset.onset_detect(onset_envelope=onset_env, sr=sr, hop_length=HOP, units="time")
+    if note_onsets_s:
+        onsets = np.sort(np.concatenate([onsets, note_onsets_s]))
+        onsets = onsets[np.concatenate([[True], np.diff(onsets) > 0.05])]
+    if onsets.size < 8 or np.median(np.diff(onsets)) > 0.5 * 60.0 / bpm:
+        return None
+    strength = mean_tempogram(onset_env, sr)[:, 0]
+    freqs = librosa.tempo_frequencies(strength.size, sr=sr, hop_length=HOP)
+
+    def near(target: float) -> float:
+        band = (freqs > target * 0.96) & (freqs < target * 1.04)
+        return float(strength[band].max()) if band.any() else 0.0
+
+    k = max((2, 3), key=lambda k: near(k * bpm))
+    return k * bpm
+
+
+def estimate_tempo(samples: np.ndarray, sr: int, onset_env: np.ndarray | None = None,
+                   note_onsets_s: list[float] | None = None) -> tuple[TempoEstimate | None, list[float]]:
     import librosa
 
     if samples.size < sr * 2:  # under 2 s there is no meaningful pulse
@@ -161,6 +194,10 @@ def estimate_tempo(samples: np.ndarray, sr: int,
         bpm_hint = librosa.feature.tempo(tg=mean_tempogram(onset_env, sr), sr=sr, hop_length=HOP, aggregate=None)
     tempo, beats = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr, hop_length=HOP, bpm=bpm_hint)
     bpm = float(np.atleast_1d(tempo)[0])
+    faster = _faster_beat(onset_env, sr, bpm, note_onsets_s)
+    if faster:
+        tempo, beats = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr, hop_length=HOP, bpm=faster)
+        bpm = float(np.atleast_1d(tempo)[0])
     beat_times = librosa.frames_to_time(beats, sr=sr, hop_length=HOP)
     if bpm <= 0 or beat_times.size < 4:
         return None, beat_times.round(4).tolist()

@@ -102,6 +102,28 @@ export type Quality = string | null;
 export type Confidence4 = number;
 export type Chords = ChordEvent[];
 export type BeatsS = number[];
+/**
+ * Top of the time signature, e.g. 3 in 3/4, 6 in 6/8
+ */
+export type Numerator = number;
+/**
+ * Bottom of the time signature: 4 or 8
+ */
+export type Denominator = number;
+/**
+ * Felt beats per bar: 3 in 3/4, 2 in 6/8
+ */
+export type BeatsPerBar = number;
+/**
+ * simple: beats split in two (quarter-note beats); compound: in three (dotted-quarter beats)
+ */
+export type Subdivision = "simple" | "compound";
+/**
+ * Time of the first downbeat (beat 1 of a bar)
+ */
+export type FirstDownbeatS = number;
+export type Confidence5 = number;
+export type Evidence = string[];
 export type TranscriptionMethod = string | null;
 /**
  * Caveat shown to users about how the notes were transcribed
@@ -135,25 +157,44 @@ export type PercussiveRatio = number;
 export type VibratoRateHz = number | null;
 export type VibratoDepthCents = number | null;
 export type Family = string;
-export type Confidence5 = number;
-export type Evidence = string[];
+export type Confidence6 = number;
+export type Evidence1 = string[];
 export type Instruments = InstrumentEstimate[];
+/**
+ * Model name and version, e.g. nsynth-mlp-1
+ */
+export type Model = string;
+export type Family1 = string;
+/**
+ * The model's averaged, calibrated probability
+ */
+export type Probability = number;
+/**
+ * Up to three families, most probable first
+ */
+export type Families = LearnedFamily[];
+export type NotesUsed = number;
+/**
+ * Share of the notes whose own top family is the first one
+ */
+export type Agreement = number;
+export type Note1 = string;
 export type Method1 = string;
 export type Name2 = string;
 export type Description1 = string;
 export type Url1 = string;
 export type RmsDb = number;
 export type Stems = Stem[];
-export type Note1 = string;
+export type Note2 = string;
 export type Valence = number;
 export type Arousal = number;
 export type MoodLabel = string;
-export type Confidence6 = number;
+export type Confidence7 = number;
 export type TimeS = number;
 export type Valence1 = number;
 export type Arousal1 = number;
 export type Timeline = MoodPoint[];
-export type Evidence1 = string[];
+export type Evidence2 = string[];
 export type Disclaimer = string;
 /**
  * Hex colours derived from key, mode and brightness
@@ -188,7 +229,7 @@ export type VariabilitySemitones = number;
  * Share of speaking time with a pitch
  */
 export type VoicedFraction1 = number;
-export type Confidence7 = number;
+export type Confidence8 = number;
 export type StartS2 = number;
 export type EndS2 = number;
 export type MedianHz2 = number | null;
@@ -219,7 +260,7 @@ export type ArticulationRate = number;
 export type SpeechRate = number;
 export type PauseCount = number;
 export type PauseTotalS = number;
-export type Confidence8 = number;
+export type Confidence9 = number;
 export type F1Hz = number;
 export type F2Hz = number;
 export type F3Hz = number | null;
@@ -227,7 +268,7 @@ export type F3Hz = number | null;
  * Voiced frames with a usable LPC estimate
  */
 export type Frames = number;
-export type Confidence9 = number;
+export type Confidence10 = number;
 export type TimeS1 = number;
 export type F1Hz1 = number;
 export type F2Hz1 = number;
@@ -246,7 +287,7 @@ export type Engine = string;
 /**
  * Whisper model size: tiny, base or small
  */
-export type Model = string;
+export type Model1 = string;
 /**
  * ISO 639-1 code, detected or chosen
  */
@@ -262,14 +303,14 @@ export type Text1 = string;
 /**
  * exp(mean token log-probability)
  */
-export type Confidence10 = number;
+export type Confidence11 = number;
 export type StartS5 = number;
 export type EndS5 = number;
 export type Text2 = string;
-export type Confidence11 = number;
+export type Confidence12 = number;
 export type Words = SpokenWord[];
 export type Segments = SpeechSegment[];
-export type Note2 = string;
+export type Note3 = string;
 export type Artifacts = ArtifactRef[];
 
 export interface USR {
@@ -281,6 +322,7 @@ export interface USR {
   musical_features: MusicalFeatures;
   timbre: TimbreProfile | null;
   instruments: Instruments;
+  instruments_learned: LearnedInstruments | null;
   separation: Separation | null;
   emotional_features: EmotionalFeatures | null;
   visual_parameters: VisualParameters | null;
@@ -394,6 +436,10 @@ export interface MusicalFeatures {
   notes: Notes;
   chords: Chords;
   beats_s: BeatsS;
+  /**
+   * Time signature and downbeat; null when there is no steady beat
+   */
+  meter: Meter | null;
   transcription_method: TranscriptionMethod;
   polyphony_note: PolyphonyNote;
   edited_notes: EditedNotes;
@@ -451,6 +497,21 @@ export interface ChordEvent {
   confidence: Confidence4;
 }
 /**
+ * How the beats group into bars, and where bar 1 starts.
+ *
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "Meter".
+ */
+export interface Meter {
+  numerator: Numerator;
+  denominator: Denominator;
+  beats_per_bar: BeatsPerBar;
+  subdivision: Subdivision;
+  first_downbeat_s: FirstDownbeatS;
+  confidence: Confidence5;
+  evidence: Evidence;
+}
+/**
  * This interface was referenced by `USR`'s JSON-Schema
  * via the `definition` "TimbreProfile".
  */
@@ -480,8 +541,29 @@ export interface Envelope {
  */
 export interface InstrumentEstimate {
   family: Family;
-  confidence: Confidence5;
-  evidence: Evidence;
+  confidence: Confidence6;
+  evidence: Evidence1;
+}
+/**
+ * A trained model's family estimate, shown beside the rule-based ``instruments`` list.
+ *
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "LearnedInstruments".
+ */
+export interface LearnedInstruments {
+  model: Model;
+  families: Families;
+  notes_used: NotesUsed;
+  agreement: Agreement;
+  note: Note1;
+}
+/**
+ * This interface was referenced by `USR`'s JSON-Schema
+ * via the `definition` "LearnedFamily".
+ */
+export interface LearnedFamily {
+  family: Family1;
+  probability: Probability;
 }
 /**
  * This interface was referenced by `USR`'s JSON-Schema
@@ -490,7 +572,7 @@ export interface InstrumentEstimate {
 export interface Separation {
   method: Method1;
   stems: Stems;
-  note: Note1;
+  note: Note2;
 }
 /**
  * This interface was referenced by `USR`'s JSON-Schema
@@ -510,10 +592,10 @@ export interface EmotionalFeatures {
   valence: Valence;
   arousal: Arousal;
   mood_label: MoodLabel;
-  confidence: Confidence6;
+  confidence: Confidence7;
   dimensions: Dimensions;
   timeline: Timeline;
-  evidence: Evidence1;
+  evidence: Evidence2;
   disclaimer: Disclaimer;
 }
 /**
@@ -572,7 +654,7 @@ export interface SpeakingPitch {
   range_semitones: RangeSemitones;
   variability_semitones: VariabilitySemitones;
   voiced_fraction: VoicedFraction1;
-  confidence: Confidence7;
+  confidence: Confidence8;
 }
 /**
  * A stretch of speech between pauses, with the direction of its final pitch movement.
@@ -606,7 +688,7 @@ export interface SpeakingRate {
   speech_rate: SpeechRate;
   pause_count: PauseCount;
   pause_total_s: PauseTotalS;
-  confidence: Confidence8;
+  confidence: Confidence9;
 }
 /**
  * This interface was referenced by `USR`'s JSON-Schema
@@ -617,7 +699,7 @@ export interface Formants {
   f2_hz: F2Hz;
   f3_hz: F3Hz;
   frames: Frames;
-  confidence: Confidence9;
+  confidence: Confidence10;
 }
 /**
  * This interface was referenced by `USR`'s JSON-Schema
@@ -634,12 +716,12 @@ export interface VowelPoint {
  */
 export interface SpeechTranscript {
   engine: Engine;
-  model: Model;
+  model: Model1;
   language: Language;
   language_confidence: LanguageConfidence;
   text: Text;
   segments: Segments;
-  note: Note2;
+  note: Note3;
 }
 /**
  * This interface was referenced by `USR`'s JSON-Schema
@@ -649,7 +731,7 @@ export interface SpeechSegment {
   start_s: StartS4;
   end_s: EndS4;
   text: Text1;
-  confidence: Confidence10;
+  confidence: Confidence11;
   words: Words;
 }
 /**
@@ -660,7 +742,7 @@ export interface SpokenWord {
   start_s: StartS5;
   end_s: EndS5;
   text: Text2;
-  confidence: Confidence11;
+  confidence: Confidence12;
 }
 /**
  * This interface was referenced by `USR`'s JSON-Schema
@@ -683,6 +765,10 @@ export interface MusicalFeatures1 {
   notes: Notes;
   chords: Chords;
   beats_s: BeatsS;
+  /**
+   * Time signature and downbeat; null when there is no steady beat
+   */
+  meter: Meter | null;
   transcription_method: TranscriptionMethod;
   polyphony_note: PolyphonyNote;
   edited_notes: EditedNotes;

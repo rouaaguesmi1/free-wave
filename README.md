@@ -138,6 +138,7 @@ The sound intelligence module accepts audio recordings and extracts meaningful i
 Features:
 
 - Audio upload and microphone recording.
+- Live input: a tuner and pitch trace from the microphone, measured in the browser as you play.
 - Waveform extraction.
 - Short-Time Fourier Transform (STFT).
 - Frequency spectrum analysis.
@@ -159,6 +160,12 @@ Expected outputs:
 
 <p align="center">
   <img src="docs/media/sound-lab.png" alt="Sound Lab with a mixed recording: waveform, a log-frequency spectrogram showing drum hits and chord tones, the averaged spectrum with its strongest peak labelled C5, and measurements such as level, dynamic range and median pitch.">
+</p>
+
+**Listen live** turns the microphone into a tuner: the note, how many cents sharp or flat it is, the frequency to a tenth of a hertz, the input level, and a trace of the last ten seconds of pitch. It runs in the browser (YIN in an AudioWorklet, about 47 readings a second), so nothing is recorded or uploaded. It follows one note at a time; chords and noise leave gaps.
+
+<p align="center">
+  <img src="docs/media/live.gif" width="820" alt="Live input in the Sound Lab while a C major scale plays into the microphone: the note readout steps from C4 up to C5 and back, the cents needle stays in the green in-tune band, and the pitch trace on the right climbs in steps with the level strip pulsing underneath each note.">
 </p>
 
 ### 4.2 Wave Laboratory
@@ -255,6 +262,8 @@ Frequencies depend on the selected tuning system. The table uses standard equal 
 
 Transcription is polyphonic: the melody is tracked note by note, and the chords and bass under it are read from the recording with the melody removed. The score puts them on a grand staff, melody above and accompaniment below.
 
+The time signature is read from the recording too: where the chords change, where the bass and kick drum land, and whether beats split in two or in three. A waltz is written in 3/4 with its pickup note before bar 1, a jig-like piece in 6/8 with a dotted-quarter tempo, and triplets inside 4/4 get their bracketed 3. The Music Studio says which signature it chose and why, draws the bar lines in the piano roll, and puts the same signature in the MIDI and MusicXML exports.
+
 Transcriptions can be corrected in place: select a note, move it with the arrow keys or delete it, and the score, playback and exports follow. **Save corrections** stores them with the recording, beside the original transcription, so they survive reloads and **Restore transcription** always works.
 
 <p align="center">
@@ -264,7 +273,7 @@ Transcriptions can be corrected in place: select a note, move it with the arrow 
 <details>
 <summary>Full Music Studio screen</summary>
 
-<img src="docs/media/music-studio.png" alt="Music Studio: key C major, 120 BPM, 24 notes, the piano roll with the melody over its accompaniment, the generated grand-staff score (melody above, whole-note chords C, Am, F, G below) on a paper-coloured panel, the chord timeline and a note-frequency converter.">
+<img src="docs/media/music-studio.png" alt="Music Studio with the waltz example: key C major, 120 BPM, time signature 3/4 at 88% confidence ('3 beats a bar, each split in two'), the piano roll with bar lines every three beats, and a grand-staff score in 3/4 that opens with a one-beat pickup before bar 1, then the chord timeline and a note-frequency converter.">
 </details>
 
 ### 4.4 Instrument Universe
@@ -295,8 +304,10 @@ Potential instrument categories:
 
 Instrument recognition and source separation are separate tasks. The system should distinguish between identifying an instrument and actually isolating its audio.
 
+The Instrument Lab gives two opinions side by side. **By the rules** reasons from attack, sustain, harmonics and vibrato and lists its evidence. **By the trained model** is a small network trained on NSynth recordings of real instruments. On instruments it never heard in training, it names the right one of ten families for 39 % of single notes and 47 % of instruments (chance is 10 %). Its probabilities are calibrated to that record, so it seldom sounds sure. When no family reaches 35 %, the page says "No clear answer" and shows what it leans towards. On the bundled synthesised examples it has no clear answer, and the rules are the better guide. Recordings analysed before the model existed get a **Run the trained model** button that leaves score corrections alone.
+
 <p align="center">
-  <img src="docs/media/instrument-lab.png" alt="Instrument Lab: instrument family estimates with confidence and the evidence behind each, the harmonic fingerprint, the note envelope, timbre measurements, and a stem mixer with a waveform, volume, mute and solo for each separated stem.">
+  <img src="docs/media/instrument-lab.png" alt="Instrument Lab on the mixed demo: the rule-based family estimates with confidence and evidence beside the trained model, which has no clear answer and lists what it leans towards; the harmonic fingerprint, the note envelope, timbre measurements, and a stem mixer with a waveform, volume, mute and solo for each separated stem.">
 </p>
 
 ### 4.5 Emotion Intelligence
@@ -406,7 +417,7 @@ flowchart LR
     K --> J
 ```
 
-### USR structure (v1.2.0)
+### USR structure (v1.4.0)
 
 The schema is defined once in Pydantic ([`backend/app/schemas/usr.py`](backend/app/schemas/usr.py)), exported as JSON Schema to [`shared/schemas/usr.schema.json`](shared/schemas/usr.schema.json), and generated into TypeScript types for the frontend. It uses typed models, explicit units, timestamps, confidence values, and versioning.
 
@@ -414,7 +425,7 @@ A real USR, trimmed, for the `chord-progression.wav` example:
 
 ```json
 {
-  "usr_version": "1.2.0",
+  "usr_version": "1.4.0",
   "metadata": {
     "source": "chord-progression.wav",
     "origin": "upload",
@@ -433,6 +444,11 @@ A real USR, trimmed, for the `chord-progression.wav` example:
   },
   "musical_features": {
     "tempo": { "bpm": 120.36, "confidence": 0.85 },
+    "meter": {
+      "numerator": 4, "denominator": 4, "beats_per_bar": 4, "subdivision": "simple",
+      "first_downbeat_s": 0.0697, "confidence": 0.899,
+      "evidence": ["chords change on beat 1 in 4 of 4 changes", "low notes start on beat 1 in 4 of 4 cases", "…"]
+    },
     "key": { "label": "C major", "confidence": 0.522 },
     "notes": [
       { "start_s": 0.0, "end_s": 0.51, "midi": 72, "name": "C5", "frequency_hz": 523.251, "velocity": 113, "confidence": 0.616, "voice": "melody" },
@@ -451,6 +467,16 @@ A real USR, trimmed, for the `chord-progression.wav` example:
       "evidence": ["energy concentrated in the lowest harmonics", "breathy onset (46 ms)", "breath-sustained tone (sustain 0.86)"]
     }
   ],
+  "instruments_learned": {
+    "model": "nsynth-mlp-1",
+    "families": [
+      { "family": "Organ", "probability": 0.248 },
+      { "family": "Guitar", "probability": 0.171 },
+      { "family": "Keyboard (piano, electric piano)", "probability": 0.168 }
+    ],
+    "notes_used": 16, "agreement": 0.5,
+    "note": "A small network trained on 4,096 single notes from 53 NSynth instruments (CC BY 4.0). Tested on instruments it never heard, …"
+  },
   "emotional_features": { "valence": 0.216, "arousal": 0.203, "mood_label": "Joyful / uplifting", "confidence": 0.399 },
   "visual_parameters": { "palette": ["#ae0404", "#d66e05", "#95044d", "#06e073", "#037c7c"], "geometry": "torus", "pulse_bpm": 120.36 }
 }
@@ -772,6 +798,38 @@ flowchart LR
 
 **Completion criteria:** A recording made with the microphone can be transcribed and measured on the same machine, without sending audio anywhere.
 
+### Time Signatures and Triplets ✅ (roadmap item)
+
+**Goal:** Write scores in the meter the music is in.
+
+1. Meter from per-beat evidence: chord changes, bass notes, low-frequency hits and accents.
+2. Simple or compound time from how each beat divides.
+3. A score grid that holds 16ths and 8th-note triplets, chosen beat by beat.
+4. Pickup bars, compound metronome marks, and the time signature in MIDI export and import.
+
+**Completion criteria:** The bundled waltz, 6/8 and triplet recordings come out in 3/4, 6/8 and 4/4 with triplets, with bar 1 in the right place.
+
+### Live Microphone Analysis ✅ (roadmap item)
+
+**Goal:** Show pitch and level while someone plays or sings, not only after a recording.
+
+1. YIN pitch detection in an AudioWorklet, off the page's main thread.
+2. A tuner: note, cents, frequency and level, steadied so one stray frame doesn't move it.
+3. A scrolling ten-second pitch trace with the level underneath.
+
+**Completion criteria:** A steady A4 reads "A4, 440.0 Hz, in tune", a scale is followed note by note, and leaving the page releases the microphone.
+
+### Learned Instrument Recognition ✅ (roadmap item, first model)
+
+**Goal:** A trained second opinion beside the rule-based instrument families.
+
+1. Per-note features shared by training and the app: mel spectrum, spectral shape, envelope, harmonic levels, pitch.
+2. A one-hidden-layer network in plain numpy (56 KB, no new dependency), trained on the NSynth test split with notes cut short, mixed into chords, put under accompaniment and noise.
+3. Leave-one-instrument-out scoring and probability calibration, so the stated probability matches how often it is right on unseen instruments.
+4. Both opinions in the Instrument Lab; "No clear answer" below 35 %.
+
+**Completion criteria:** Retrainable with one script; honest scores on instruments it never heard (39 % per note, 47 % per instrument, chance 10 %). Accuracy is limited by the 53 instruments in the split (see [docs/roadmap.md](docs/roadmap.md)).
+
 ---
 
 ## 08. Repository Structure
@@ -1017,7 +1075,7 @@ Free-Wave involves several non-trivial technical problems.
 | Large recordings | Chunked processing and caching | Every frame-local step in overlapping 60 s blocks; streamed decoding and separation; background jobs with progress. An hour analyses in about 6 min with a 1.5 GB peak; uploads up to 2 h and 1 GB by default, with free disk space checked first |
 | Emotion ambiguity | Multi-feature classification and uncertainty | Evidence, confidence cap and disclaimer |
 | Music notation accuracy | Quantization and musical context | Onset-lag compensation; short gaps held, not written as rests |
-| Translation consistency | Versioned USR and explicit conversion rules | USR v1.2.0; deterministic mappings; round-trip tests |
+| Translation consistency | Versioned USR and explicit conversion rules | USR v1.4.0; deterministic mappings; round-trip tests |
 
 How harmonic ambiguity is handled when a melody is louder than its chords:
 
@@ -1070,9 +1128,9 @@ What runs today:
 
 | Suite | Command | Covers |
 |---|---|---|
-| Backend | `python -m pytest` (in `backend/`) | 140 tests: spectrum peaks on synthesised tones, note conversion, pitch and transcription, accompaniment notes under a louder melody, tempo, key, chords, MIDI and grand-staff MusicXML, saved corrections, blocked processing equal to whole-signal results, background jobs, a full disk refused cleanly, synthesis, translation round trips, formants, intonation and speaking rate on synthesised vowels, transcripts and subtitle exports, every API route, path-traversal attempts |
+| Backend | `python -m pytest` (in `backend/`) | 168 tests: spectrum peaks on synthesised tones, note conversion, pitch and transcription, accompaniment notes under a louder melody, tempo, key, chords, time signatures (3/4, 6/8, triplets in 4/4, pickup bars), the trained instrument model (level-independent features, the shipped model file, older recordings filled in without re-transcribing), MIDI and grand-staff MusicXML, saved corrections, blocked processing equal to whole-signal results, background jobs, a full disk refused cleanly, synthesis, translation round trips, formants, intonation and speaking rate on synthesised vowels, transcripts and subtitle exports, every API route, path-traversal attempts |
 | Schema | `python scripts/export_schema.py --check` (in `backend/`) | The shared USR schema matches the Pydantic models |
-| Frontend | `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` | 26 tests (note maths, the piano-roll window, word timing and joining in transcripts), types against the generated USR, React rules, production build |
+| Frontend | `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` | 45 tests (note maths, the piano-roll window, bar lines and bar numbers from the meter, word timing and joining in transcripts, the live pitch detector and the AudioWorklet itself on synthetic tones), types against the generated USR, React rules, production build |
 
 Benchmark collection (`scripts/generate_examples.py`), each with known ground truth:
 
@@ -1082,7 +1140,10 @@ Benchmark collection (`scripts/generate_examples.py`), each with known ground tr
 | `c-major-scale.wav` | Monophonic transcription | C4 … C5 exact, C major, 100 BPM, no accompaniment notes invented |
 | `chord-progression.wav` | Chords and accompaniment notes under a melody | C · Am · F · G, melody 16/16, 120 BPM; accompaniment notes precision 0.93, recall 0.98 |
 | `beat-interference.wav` | Two close tones (440 / 444 Hz) beating | Pitch read as A4; no chords invented |
-| `drum-groove.wav` | Percussion | No key or chords, percussion family |
+| `drum-groove.wav` | Percussion | No key or chords, percussion family; 4/4 from the kick drum alone (confidence 0.33) |
+| `waltz.wav` | 3/4 with a pickup | 3/4 at 120 BPM, bar 1 at 0.53 s after a one-beat pickup |
+| `six-eight.wav` | Compound time | 6/8 at 80 dotted quarters per minute (the beat tracker's 40 corrected) |
+| `triplets.wav` | Triplets inside 4/4 | 4/4 at 100 BPM, triplet beats written as tuplets |
 | `mixed-demo.wav` | Separation and polyphony in a full mix | Harmonic, percussive, bass and melodic stems; accompaniment notes precision 0.88, recall 0.86 |
 
 ## 14. Future Possibilities
@@ -1117,13 +1178,16 @@ flowchart TD
     G --> H["VISUAL UNIVERSE ✓"]
     H --> I["UNIVERSAL TRANSLATION ✓"]
     I --> V["VOICE AND SPEECH ✓"]
-    V --> J["COMPLETE SOUND ECOSYSTEM"]
+    V --> M["TIME SIGNATURES AND TRIPLETS ✓"]
+    M --> L["LIVE MICROPHONE ANALYSIS ✓"]
+    L --> N["LEARNED INSTRUMENT RECOGNITION ✓"]
+    N --> J["COMPLETE SOUND ECOSYSTEM"]
 
     style A fill:#54258c,color:#fff
     style J fill:#54258c,color:#fff
 ```
 
-Next steps, in order: time signatures and triplets, learned instrument recognition, and live microphone analysis. Polyphonic transcription, saved corrections and long recordings are done. Details and the reasoning behind each: [docs/roadmap.md](docs/roadmap.md).
+Next step: train the instrument model on many more instruments (NSynth's full training split has 953). Polyphonic transcription, saved corrections, long recordings, time signatures, live microphone analysis and a first learned instrument model are done. Details and the reasoning behind each: [docs/roadmap.md](docs/roadmap.md).
 
 ## 16. The Vision
 
@@ -1154,6 +1218,8 @@ Required Notice: Copyright (c) 2026 Rouaa Guesmi
 For commercial use, contact the author for a separate license.
 
 Free-Wave depends on open-source libraries (Next.js, React, three.js, FastAPI, librosa and others) that keep their own licenses.
+
+The instrument model (`backend/app/engines/instruments/nsynth_family_model.npz`) was trained on the NSynth dataset by Google Inc., used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): Jesse Engel, Cinjon Resnick, Adam Roberts, Sander Dieleman, Douglas Eck, Karen Simonyan and Mohammad Norouzi, "Neural Audio Synthesis of Musical Notes with WaveNet Autoencoders", 2017. The dataset itself is not included.
 
 ---
 

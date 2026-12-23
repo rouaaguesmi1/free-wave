@@ -681,3 +681,202 @@ Found in the browser and fixed:
 
 Test recordings deleted afterwards. README media: `voice-lab.png` added, `dashboard.png` re-captured (eight labs).
 
+## Step 13.1 — Request: continue the roadmap
+
+The user committed everything (6bd2112) and asked to continue the roadmap. Order chosen: time signatures and
+triplets first, then live microphone analysis, then learned instrument recognition last, because its training
+data (NSynth, several hundred MB) does not fit comfortably on a drive with about 3 GB free. Decisions D37–D40 and
+Phases 9–11 in plan.md.
+
+## Step 13.2 — Meter engine (`engines/transcription/meter.py`)
+
+Per beat: chord change (weight 1.0), a bass-register note start (0.7), the jump in energy under 150 Hz across the
+beat (0.7) and the onset accent (0.5). Bars of 3 and 4 beats are scored at every phase, each feature normalised by
+its spread; confidence is the grouping score times `0.5 + 0.5 × placement` (the margin of the best phase). Simple
+or compound comes from how each beat divides, judged per onset source with the shift-invariant test
+`R_k = |mean(exp(2πi·k·fraction))|`. Every reading carries its evidence in words.
+
+Bugs found on the examples, and the fixes:
+
+- **6/8 read at 40 BPM, triplets at 50.** librosa's tracker locked on to the bass. `theory._faster_beat` re-tracks
+  at ×2 or ×3 when the tempo is under 66 BPM and the onsets are at least twice as dense as the beats; melody note
+  starts count, since soft attacks barely show in the onset envelope. The musical stage now segments the melody
+  before estimating tempo.
+- **Drum groove read in 3/4 with the downbeat on beat 2.** The window before each kick was near silence, so the
+  dB jump was enormous and noisy. The energy is now floored at 1 % of the mean and the jump clipped at 30 dB, and
+  confidence includes the placement margin (the groove now reads 4/4 at 0.33).
+- **Bass register too wide.** The 30th percentile of pitches counted chord tones as bass; now the 10th + 7
+  semitones.
+- **6/8 read as 4/4, then triplets read as 6/8.** Per-onset votes depended on each source's lag and mixing
+  sources blurred the thirds. Replaced with the per-source `split_of` test, and at least 6 judged beats before a
+  piece is called compound.
+- "1 of 1 beats split in two" appeared as evidence when almost nothing could be judged; that line is now only
+  written when at least 6 beats were judged or some split in three.
+
+## Step 13.3 — Score grid (`musicxml.py`, `midi.py`)
+
+12 divisions per quarter (16th = 3, triplet 8th = 4). Barlines on the meter's downbeats; a pickup bar (number 0,
+`implicit="yes"`) holds only the beats before bar 1, and whole bars before it stay whole. Each beat is snapped to
+16ths or to triplet 8ths by the summed distance of its onsets to each grid (margin 0.03 of a beat, and one onset
+within 0.05 of a third). Tuplets carry `time-modification` 3:2 and bracket marks; compound time gets a
+dotted-quarter metronome. MIDI writes the time signature (clocks per click 36 in compound time) and the tempo in
+quarter notes; MIDI import returns the time signature.
+
+Found while checking the rendered scores:
+
+- **One late onset broke a triplet beat.** Per-onset votes became a summed error per beat.
+- **Lower staff in the treble clef** with bass ledger lines. The bass clef is used unless the lower notes sit
+  mostly at or above C4.
+- **6/8 melody transcribed an octave low.** The example's arpeggio overlapped the flute; it now sits an octave
+  under the tune.
+- **A squashed pickup bar in 6/8.** The lead-in was computed in bars, not beats. It is now `divmod(beats before bar 1,
+  beats per bar)`, mirrored by `barAt` in `lib/music.ts`.
+
+## Step 13.4 — USR 1.3.0, API and Music Studio
+
+`musical_features.meter` (additive). The render endpoint and project bundle take the meter. Music Studio shows a
+Time signature readout (with "dotted quarters per minute" on the tempo in compound time), bar lines in the piano
+roll, bar numbers at the playhead from the meter, and says in the score's caption which signature and grid it used.
+The caption used to claim "16ths and 8th-note triplets" for every simple-time score; it now describes the rule.
+Recordings analysed before 1.3.0 have no meter: the readout says "not read yet", and a **Read time signature**
+button re-runs the musical stage (warning first when that would replace saved corrections). Tested on a copy of
+chord-progression with its meter removed on disk: "not read yet" became 4/4 at 90 %.
+
+## Step 13.5 — Examples and tests
+
+`scripts/generate_examples.py` adds `waltz.wav` (3/4, one-beat pickup), `six-eight.wav` (dotted quarter = 80) and
+`triplets.wav` (4/4 at 100), with melody MIDI files; the existing examples regenerate byte-identical.
+`tests/test_meter.py`: grouping from chords and from bass, compound from thirds, too few beats, lag invariance, a
+few triplets staying 4/4, all four example recordings end to end, tuplets, straight 8ths, pickup bars, 6/8 bars and
+tempo, two staves aligned, onset lag, MIDI time signature and tempo, the render endpoint with a meter.
+
+| Recording | Meter | Confidence | First downbeat |
+|---|---|---|---|
+| waltz | 3/4 at 120 | 0.88 | 0.53 s (after a one-beat pickup) |
+| six-eight | 6/8 at 80 | 0.90 | 1.53 s |
+| triplets | 4/4 at 100, triplets written | 0.90 | 2.44 s |
+| chord-progression | 4/4 at 120 | 0.90 | 0.07 s |
+| mixed-demo | 4/4 at 120 | 0.90 | 2.04 s |
+| drum-groove | 4/4 at 100 | 0.33 | 2.41 s |
+
+## Step 13.6 — Verification
+
+| Check | Result |
+|---|---|
+| `python -m pytest` | **159 passed** |
+| `scripts/export_schema.py --check` | schema up to date |
+| `npm test` | 29 passed (adds downbeats, bar numbers with a pickup, time-signature labels) |
+| `npm run typecheck`, `npm run lint` | clean |
+| `npm run build` | compiled; 10 routes |
+| Browser, Edge (`qa.mjs`) | every page: one h1, active nav, labelled canvases, no overflow |
+| Browser, Music Studio | waltz: 3/4, pickup G4, bar lines every 3 beats; 6/8: full first bar, bass clef, dotted-quarter mark; triplets: bracketed 3s; no console errors |
+
+Limits that remain: one meter per file (no changes mid-piece), no odd meters, and pYIN's late onsets on soft
+attacks can still put a spurious triplet in a bar. Test uploads deleted. README media: `music-studio.png`
+re-captured from the waltz.
+
+## Step 14.1 — Live microphone analysis (roadmap item 2)
+
+Before: the microphone could record a take, and drove the Visual Universe and the Wave Lab spectrum live, but
+nothing measured pitch while someone played. Decision D41 in plan.md: measure it in the browser.
+
+- `lib/yin.ts`: `yin()` (difference function, cumulative-mean normalisation, first dip under 0.15, parabolic
+  interpolation), `workletSource()` and the steadying rules (`toFrame`, `steadyPitch`). `yin` is self-contained
+  because the worklet is built from its source text (a Blob URL module), so the tests and the browser run the
+  same code.
+- The worklet averages pairs of samples above 32 kHz and analyses 1024 samples every 512: about 47 readings a
+  second at 48 kHz, 50 Hz to 2 kHz.
+- `hooks/useLivePitch.ts`: asks for the microphone without echo cancellation, noise suppression or automatic
+  gain (they bend pitch and level), loads the module once per AudioContext, keeps 12 s of frames in a ref, and
+  connects through a muted gain so the browser keeps the node running without anything being heard. The
+  microphone is released in a layout-effect cleanup, since hidden pages stay mounted.
+- `components/audio/LivePanel.tsx`: the note in display type, "440.0 Hz, in tune" (or "12 cents sharp"), a cents
+  meter with a ±5-cent band, the level, and a canvas trace drawn every animation frame from the ref. The trace
+  centres itself on the last 4 s of pitch, eased, and labels C and G; semitone steps are drawn joined, bigger
+  jumps as separate notes. A screen-reader line announces the note when it changes, not at the frame rate.
+- Sound Lab header: **Listen live** / **Stop listening** (`aria-pressed`), available with or without a recording.
+
+## Step 14.2 — Verification
+
+| Check | Result |
+|---|---|
+| `npm test` | **45 passed** (16 new: sines from 82 to 1760 Hz within 2 cents, a 12-harmonic tone and a weak fundamental read at the fundamental, noise and silence, steadying, the worklet source at 48 and 44.1 kHz) |
+| `npm run typecheck`, `npm run lint`, `npm run build` | clean; 10 routes |
+| Edge, fake microphone playing `a440.wav` | "A4, 440.0 Hz, in tune" within 0.5 s; no console errors |
+| Edge, fake microphone playing `c-major-scale.wav` | D4, E4, F4, G4, A4, B4, C5 followed in turn; trace climbs in steps |
+| 390 px | no horizontal overflow |
+| Leaving the page | the microphone track ends; coming back shows **Listen live** |
+| Production build (`next start`) | works: the minified `yin` still runs inside the worklet |
+
+The first cents meter was an SVG that kept its aspect ratio and came out 170 px wide with unreadable labels; it is
+now built from HTML at the column's full width. README: `live.gif` added (the scale through the fake microphone).
+
+## Step 14.3 — What's left on the roadmap
+
+Learned instrument recognition (Phase 11) needs a training set. NSynth's smallest split is several hundred MB and
+this machine has about 3 GB free, so it waits for a decision on the dataset and the disk.
+
+The user chose to download NSynth's test split and train (Step 15).
+
+## Step 15.1 — Data
+
+- `download.magenta.tensorflow.org` serves a certificate for another name over HTTPS. Rather than fall back to plain
+  HTTP, the same bucket was fetched from `storage.googleapis.com` (349.5 MB), piped straight into `tar` so the
+  archive was never stored, with an MD5 of the stream matching Google's published hash.
+- Extracted to the session scratchpad, outside OneDrive so it is not synced: 517 MB, 4,096 four-second notes at
+  16 kHz, 53 instruments in 10 families (no synth lead; two flutes and two voices only).
+- The first 30 MB of the validation split list the same 53 instruments, so it would add notes but no new
+  instruments; it was not downloaded.
+
+## Step 15.2 — Model
+
+- `app/engines/instruments/learned.py`: `note_features` (101 numbers per note, level-independent: 40-band mel mean
+  and spread, spectral shape relative to the fundamental, flux, zero crossings, attack, peak time, end level,
+  decay slope, temporal centroid, harmonics 2–8 relative to the first, pitch, crop length), `note_crop` (from 10 ms
+  before the onset, at most 2 s, resampled to 16 kHz), `Model` (numpy forward pass) and `recognise` (averages the
+  probabilities over up to 24 clear notes; declines drums above 60 % percussive energy).
+- `scripts/train_instrument_model.py`: every note cut at 0.25, 0.5, 1 and 2 s, plus one chord (one or two other
+  notes of the same instrument), one with another family 10–20 dB under it, and one with noise 20–40 dB down:
+  28,672 rows in 77 s.
+- Evaluation holds out one instrument at a time (53 models), so each score is on an instrument the model never
+  heard. Families and the instruments inside each family weigh the same.
+
+| Setting (hidden, weight decay, dropout, epochs, input noise) | Per note | Balanced | Per instrument | Temperature |
+|---|---|---|---|---|
+| 64, 1e-4, 0.2, 40, 0.05 (first) | 39.3 % | 30.1 % | 44.6 % | 6.3 |
+| 32, 1e-2, 0.5, 20, 0.05 | 37.5 % | 31.7 % | 44.3 % | 1.9 |
+| 64, 3e-3, 0.5, 15, 0.3 | 38.7 % | 32.0 % | 44.1 % | 2.6 |
+| **128, 1e-3, 0.5, 10, 0.5 (chosen)** | **39.3 %** | **32.8 %** | **46.8 %** | **2.8** |
+| 16, 3e-2, 0.3, 20, 0.3 | 34.5 % | 30.5 % | 42.7 % | 1.4 |
+| 64, 1e-4, 0.2, 5, 0.05 | 39.5 % | 31.4 % | 46.3 % | 3.0 |
+
+Chance is 10 %. Every setting lands in the same place, so the limit is the 53 instruments, not the network.
+Recall by family (chosen): organ 66 %, guitar 54 %, bass 48 %, strings 40 %, brass 37 %, reed 25 %, keyboard 24 %,
+mallet 17 %, flute 11 %, voice 7 %. The main confusions are guitar, keyboard and bass with each other, brass
+with reed, and flute and voice read as organ. Short crops score as well as long ones; mixes and noise cost 8–10 points.
+
+## Step 15.3 — Product
+
+- USR 1.4.0: `instruments_learned` (`model`, up to three `families` with `probability`, `notes_used`, `agreement`,
+  `note`); the timbre stage fills it. `POST /api/instruments/recognise` fills it in for older recordings from the
+  stored notes, without running the timbre stage again (which would re-transcribe and drop score corrections).
+  `/api/instruments/engines` reports `learned`.
+- Instrument Lab: "By the rules" and "By the trained model" side by side. Below 35 % for its first family the model
+  shows "No clear answer" and what it leans towards. Its note states the training set and the held-out scores.
+
+## Step 15.4 — Verification
+
+| Check | Result |
+|---|---|
+| `python -m pytest` | **168 passed** (9 new: feature length and level independence, silence and short crops, harmonics, the shipped model, drums and empty recordings, averaging, a low line read as bass, the API, older recordings filled in with the notes unchanged) |
+| `export_schema.py --check`; `npm test`; typecheck, lint, build | up to date; 45 passed; clean; 10 routes |
+| Edge, bass line and waltz uploads | both opinions shown; older-recording button fills in the answer; 390 px without overflow; no console errors |
+
+On the bundled examples (additive synth tones) the model has no clear answer (top 0.18–0.35) where the rules
+often do: they were tuned on these sounds, and the model has heard 52 real instruments at most. The first intro
+text said the model "is often sharper"; with these scores it is not, so the text was changed.
+
+## Step 15.5 — What's left
+
+More instruments is the fix. NSynth's training split has 953 (289,205 notes, 22 GB). Streamed through feature
+extraction it needs no disk space, but it is a long download, so it waits for the user.

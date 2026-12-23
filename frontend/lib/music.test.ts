@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { encodeWav } from "./wav";
 import {
+  barAt,
+  downbeats,
   frequencyToNote,
   midiToFrequency,
   midiToName,
   nameToMidi,
   rollView,
   shapeCoefficient,
+  timeSignature,
   wavelength,
 } from "./music";
 import { formatDuration, formatHz } from "./format";
@@ -86,5 +89,32 @@ describe("piano roll window", () => {
   it("keeps the last window full", () => {
     expect(rollView(100, 95)).toEqual({ start: 70, span: 30 });
     expect(rollView(100, 500)).toEqual({ start: 70, span: 30 });
+  });
+});
+
+describe("meter", () => {
+  const waltz = { beats_per_bar: 3, first_downbeat_s: 0.5 };
+
+  it("marks every bar's first beat, counted back from the first downbeat", () => {
+    const beats = [0, 0.5, 1, 1.5, 2, 2.5, 3];
+    expect(downbeats(beats, waltz)).toEqual([0.5, 2]);
+    expect(downbeats(beats, null)).toEqual([]);
+  });
+
+  it("finds the score bar at a time, counting a pickup bar as bar 0", () => {
+    // 3/4 at 120 BPM, a one-beat pickup from 0 s, bar 1 at 0.5 s, 1.5 s per bar
+    expect(barAt(0.2, 120, waltz, 0)).toBe(0);
+    expect(barAt(0.6, 120, waltz, 0)).toBe(1);
+    expect(barAt(2.1, 120, waltz, 0)).toBe(2);
+    // Detected downbeat a bar late: the score still starts on the earlier one
+    expect(barAt(0.1, 120, { beats_per_bar: 4, first_downbeat_s: 2.0 }, 0)).toBe(0);
+    expect(barAt(2.1, 120, { beats_per_bar: 4, first_downbeat_s: 2.0 }, 0)).toBe(1);
+    // No meter: 4/4 from the start of the recording
+    expect(barAt(4.1, 120, null)).toBe(2);
+  });
+
+  it("names the time signature", () => {
+    expect(timeSignature({ numerator: 6, denominator: 8 })).toBe("6/8");
+    expect(timeSignature(null)).toBe("4/4");
   });
 });

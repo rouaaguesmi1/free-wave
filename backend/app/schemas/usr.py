@@ -21,7 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-USR_VERSION = "1.2.0"
+USR_VERSION = "1.4.0"
 
 Confidence = float  # documented as 0..1; validated with Field(ge=0, le=1) where it is set
 
@@ -161,6 +161,24 @@ class KeyEstimate(StrictModel):
     alternatives: list[dict[str, float | str]] = []
 
 
+class Meter(StrictModel):
+    """How the beats group into bars, and where bar 1 starts."""
+
+    numerator: int = Field(ge=1, le=16, description="Top of the time signature, e.g. 3 in 3/4, 6 in 6/8")
+    denominator: int = Field(description="Bottom of the time signature: 4 or 8")
+    beats_per_bar: int = Field(ge=1, le=8, description="Felt beats per bar: 3 in 3/4, 2 in 6/8")
+    subdivision: Literal["simple", "compound"] = Field(
+        description="simple: beats split in two (quarter-note beats); compound: in three (dotted-quarter beats)"
+    )
+    first_downbeat_s: float = Field(description="Time of the first downbeat (beat 1 of a bar)")
+    confidence: float = Field(ge=0, le=1)
+    evidence: list[str] = []
+
+    @property
+    def label(self) -> str:
+        return f"{self.numerator}/{self.denominator}"
+
+
 class ChordEvent(StrictModel):
     start_s: float
     end_s: float
@@ -177,6 +195,9 @@ class MusicalFeatures(StrictModel):
     notes: list[NoteEvent] = []
     chords: list[ChordEvent] = []
     beats_s: list[float] = []
+    meter: Meter | None = Field(
+        default=None, description="Time signature and downbeat; null when there is no steady beat"
+    )
     transcription_method: str | None = None
     polyphony_note: str | None = Field(
         default=None, description="Caveat shown to users about how the notes were transcribed"
@@ -225,6 +246,21 @@ class InstrumentEstimate(StrictModel):
     family: str
     confidence: float = Field(ge=0, le=1)
     evidence: list[str] = []
+
+
+class LearnedFamily(StrictModel):
+    family: str
+    probability: float = Field(ge=0, le=1, description="The model's averaged, calibrated probability")
+
+
+class LearnedInstruments(StrictModel):
+    """A trained model's family estimate, shown beside the rule-based ``instruments`` list."""
+
+    model: str = Field(description="Model name and version, e.g. nsynth-mlp-1")
+    families: list[LearnedFamily] = Field(default=[], description="Up to three families, most probable first")
+    notes_used: int = Field(ge=0)
+    agreement: float = Field(ge=0, le=1, description="Share of the notes whose own top family is the first one")
+    note: str
 
 
 class Stem(StrictModel):
@@ -376,6 +412,7 @@ class USR(StrictModel):
     musical_features: MusicalFeatures = MusicalFeatures()
     timbre: TimbreProfile | None = None
     instruments: list[InstrumentEstimate] = []
+    instruments_learned: LearnedInstruments | None = None
     separation: Separation | None = None
     emotional_features: EmotionalFeatures | None = None
     visual_parameters: VisualParameters | None = None

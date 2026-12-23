@@ -23,8 +23,9 @@ export type UsrState = {
   busy: string | null;
   progress: Progress | null;
   setUsr: (usr: USR) => void;
-  /** Run pipeline stages (with their prerequisites) as a background job and refresh the USR. */
-  analyze: (stages?: string[], label?: string) => Promise<USR | null>;
+  /** Run pipeline stages (with their prerequisites) as a background job and refresh the USR.
+   *  `force` runs them again even when done (it replaces the transcription and its saved corrections). */
+  analyze: (stages?: string[], label?: string, force?: boolean) => Promise<USR | null>;
   /** Separate the recording into stems as a background job. */
   separate: (method?: "spectral" | "demucs") => Promise<USR | null>;
   /** Write down the recording's speech (Whisper, on the engine) as a background job. */
@@ -99,7 +100,7 @@ export function useUsr(id: string | null): UsrState {
     async (
       kind: JobKind,
       verb: string,
-      body: { stages?: string[]; method?: "spectral" | "demucs"; model?: WhisperModel; language?: string | null },
+      body: { stages?: string[]; force?: boolean; method?: "spectral" | "demucs"; model?: WhisperModel; language?: string | null },
     ) => {
       if (!id) return null;
       setRunError(null);
@@ -156,7 +157,8 @@ export function useUsr(id: string | null): UsrState {
   );
 
   const analyze = useCallback(
-    (stages?: string[], label = "Analysing") => startJob("analysis", label.replace(/…$/, ""), { stages }),
+    (stages?: string[], label = "Analysing", force = false) =>
+      startJob("analysis", label.replace(/…$/, ""), { stages, force }),
     [startJob],
   );
   const separate = useCallback(

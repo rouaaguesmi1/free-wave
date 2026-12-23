@@ -20,7 +20,7 @@ function grid(notes: NoteEvent[], hasChords: boolean, h: number) {
   return { lo, hi, top, rowH: (h - top) / (hi - lo + 1) };
 }
 
-/** Notes as bars on a pitch × time grid, with a chord lane above and beat ticks.
+/** Notes as bars on a pitch × time grid, with a chord lane above and beat ticks (bar lines stronger).
  *  Melody bars are phosphor, accompaniment (chords, bass) muted; opacity encodes confidence;
  *  sounding notes light up in glass.
  *  With `onSelect`/`onEdit` it becomes an editor: click a note, then ↑/↓ or Delete. */
@@ -28,6 +28,7 @@ export function PianoRoll({
   notes,
   chords = [],
   beats = [],
+  downbeats = [],
   duration,
   time,
   onSeek,
@@ -39,6 +40,8 @@ export function PianoRoll({
   notes: NoteEvent[];
   chords?: ChordEvent[];
   beats?: number[];
+  /** Beats that start a bar, drawn as bar lines. */
+  downbeats?: number[];
   duration: number;
   time: number;
   onSeek?: (t: number) => void;
@@ -77,6 +80,8 @@ export function PianoRoll({
       // beats
       ctx.fillStyle = THEME.grid;
       beats.forEach((b) => b >= view.start && b <= end && ctx.fillRect(Math.round(xOf(b)), top, 1, h - top));
+      ctx.fillStyle = THEME.faint;
+      downbeats.forEach((b) => b >= view.start && b <= end && ctx.fillRect(Math.round(xOf(b)), top, 1, h - top));
 
       // chords lane
       if (chords.length) {
@@ -117,7 +122,7 @@ export function PianoRoll({
       });
       if (duration > 0) drawPlayhead(ctx, xOf(time), h);
     },
-    [notes, chords, beats, duration, time, selected, view.start, view.span],
+    [notes, chords, beats, downbeats, duration, time, selected, view.start, view.span],
   );
 
   const editable = !!onSelect;

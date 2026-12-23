@@ -7,21 +7,30 @@ import io
 import mido
 
 from app.engines.pitch.notes import midi_to_frequency, midi_to_name
+from app.engines.transcription.musicxml import TimeSignature
 from app.schemas.usr import NoteEvent
 
 TICKS_PER_BEAT = 480
 
 
 def notes_to_midi(notes: list[NoteEvent], *, bpm: float = 120.0, program: int = 0,
-                  track_name: str = "Free-Wave") -> bytes:
-    """Encode note events (seconds) as a 2-track SMF: tempo map + notes on channel 0."""
+                  track_name: str = "Free-Wave", time_signature: tuple[int, int] = (4, 4)) -> bytes:
+    """Encode note events (seconds) as a 2-track SMF: tempo map + notes on channel 0.
+
+    ``bpm`` counts the beats of the time signature (dotted quarters in 6/8); MIDI's tempo is per
+    quarter note, so it is converted. Notes keep their times in the recording, so the file lines
+    up with the audio in a DAW; bar lines follow the MIDI convention of starting at time 0.
+    """
     bpm = bpm if bpm and bpm > 0 else 120.0
-    ticks_per_s = TICKS_PER_BEAT * bpm / 60.0
+    sig = TimeSignature.parse(*time_signature)
+    quarter_bpm = bpm * sig.quarter_bpm_factor
+    ticks_per_s = TICKS_PER_BEAT * quarter_bpm / 60.0
 
     mid = mido.MidiFile(type=1, ticks_per_beat=TICKS_PER_BEAT)
     meta = mido.MidiTrack()
-    meta.append(mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(bpm), time=0))
-    meta.append(mido.MetaMessage("time_signature", numerator=4, denominator=4, time=0))
+    meta.append(mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(quarter_bpm), time=0))
+    meta.append(mido.MetaMessage("time_signature", numerator=sig.numerator, denominator=sig.denominator,
+                                 clocks_per_click=36 if sig.compound else 24, time=0))
     meta.append(mido.MetaMessage("end_of_track", time=0))
     mid.tracks.append(meta)
 
@@ -78,3 +87,13 @@ def midi_to_notes(data: bytes, a4_hz: float = 440.0) -> tuple[list[NoteEvent], f
                     ))
     notes.sort(key=lambda n: (n.start_s, n.midi))
     return notes, bpm
+
+
+def midi_time_signature(data: bytes) -> tuple[int, int] | None:
+    """The first time signature in an SMF, if it has one."""
+    mid = mido.MidiFile(file=io.BytesIO(data))
+    for track in mid.tracks:
+        for msg in track:
+            if msg.type == "time_signature":
+                return msg.numerator, msg.denominator
+    return None

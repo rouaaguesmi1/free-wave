@@ -120,14 +120,18 @@ def _frequency(ctx: Context) -> None:
 def _musical(ctx: Context) -> None:
     import librosa
 
-    from app.engines.transcription import polyphony, segment, theory
+    from app.engines.transcription import meter, polyphony, segment, theory
 
     mf = ctx.usr.musical_features
     a4 = mf.tuning.a4_hz
     raw = get_raw_f0(ctx)
 
     env = get_onset_envelope(ctx)
-    tempo, beats = theory.estimate_tempo(ctx.samples, ctx.sr, onset_env=env)
+    onsets = librosa.onset.onset_detect(onset_envelope=env, sr=ctx.sr, hop_length=theory.HOP)
+    melody = segment.segment_notes(raw, ctx.samples, ctx.sr, a4_hz=a4, onset_frames=onsets)
+    # The melody's note starts help the tempo: soft attacks barely show in the onset envelope.
+    tempo, beats = theory.estimate_tempo(ctx.samples, ctx.sr, onset_env=env,
+                                         note_onsets_s=[n.start_s for n in melody])
     mf.tempo, mf.beats_s = tempo, beats
 
     # Harmony is read from the harmonic (HPSS) component, so drums don't smear the chroma.
@@ -153,12 +157,17 @@ def _musical(ctx: Context) -> None:
         mf.chords = theory.estimate_chords(chroma, ctx.sr, beats, ctx.usr.metadata.duration_s, rms=rms,
                                            flats=flats, accompaniment=(acc_chroma, acc_rms))
 
-    onsets = librosa.onset.onset_detect(onset_envelope=env, sr=ctx.sr, hop_length=theory.HOP)
-    melody = segment.segment_notes(raw, ctx.samples, ctx.sr, a4_hz=a4, onset_frames=onsets)
     # Notes under the melody (chords, bass), read from the same melody-removed signal as the chords.
     accompaniment = (polyphony.accompaniment_notes(acc, harmonic, ctx.sr, melody, a4_hz=a4, onset_frames=onsets)
                      if acc is not None else [])
     mf.notes = sorted(melody + accompaniment, key=lambda n: (n.start_s, n.midi))
+    # Meter: where the bars start, and whether beats split in two or three. Each source of onsets
+    # (the onset detector, the melody, the accompaniment) is judged on its own: each has its own lag.
+    groups = [librosa.frames_to_time(onsets, sr=ctx.sr, hop_length=theory.HOP).tolist(),
+              [n.start_s for n in melody], [n.start_s for n in accompaniment]]
+    mf.meter = (meter.estimate_meter(beats, env, ctx.sr / theory.HOP, mf.notes, mf.chords, onset_groups=groups,
+                                     samples=ctx.samples, sr=ctx.sr)
+                if tempo else None)
     mf.edited_notes = None  # corrections refer to the previous transcription
     mf.tuning.estimated_deviation_cents = segment.tuning_deviation_cents(raw, a4)
     mf.transcription_method = ("melody: pyin + semitone segmentation + onset splitting; accompaniment: "
@@ -180,7 +189,7 @@ def _musical(ctx: Context) -> None:
 def _timbre(ctx: Context) -> None:
     import librosa
 
-    from app.engines.instruments import timbre
+    from app.engines.instruments import learned, timbre
 
     af = ctx.usr.audio_features
     f0 = ctx.usr.frequency.fundamental_frequencies
@@ -194,6 +203,10 @@ def _timbre(ctx: Context) -> None:
     ctx.usr.timbre = profile
     ctx.usr.instruments = timbre.estimate_families(
         profile, f0.voiced_fraction if f0 else 0.0, f0.median_hz if f0 else None
+    )
+    # A second opinion from the trained model, on the same notes; the rules stay beside it.
+    ctx.usr.instruments_learned = learned.recognise(
+        ctx.samples, ctx.sr, ctx.usr.musical_features.melody(), profile.percussive_ratio
     )
 
 
@@ -249,6 +262,25 @@ def run_speech(audio_id: str, *, model: str, language: str | None = None,
 @stage("separation")
 def _separation(ctx: Context) -> None:
     run_separation(ctx.usr, method="spectral")
+
+
+def run_learned_instruments(audio_id: str) -> USR:
+    """Run only the trained instrument model, on the notes already stored.
+
+    Recordings analysed before the model existed get its answer without running the timbre
+    stage again, which would re-run transcription and drop saved score corrections.
+    """
+    from app.engines.instruments import learned
+
+    with lock(audio_id):
+        usr = storage.load_usr(audio_id)
+        if usr.timbre is None:
+            usr = _run(audio_id, ["timbre"], force=False, progress=None)
+        samples = storage.load_samples(audio_id)
+        usr.instruments_learned = learned.recognise(samples, usr.metadata.analysis_sample_rate_hz,
+                                                    usr.musical_features.melody(), usr.timbre.percussive_ratio)
+        storage.save_usr(usr)
+        return usr
 
 
 def run_separation(usr: USR, method: str = "spectral") -> None:

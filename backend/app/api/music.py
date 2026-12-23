@@ -12,10 +12,10 @@ from pydantic import BaseModel, Field
 from app.core import storage
 from app.core.errors import FreeWaveError
 from app.engines.pitch import notes as notelib
-from app.engines.transcription.midi import midi_to_notes, notes_to_midi
+from app.engines.transcription.midi import midi_time_signature, midi_to_notes, notes_to_midi
 from app.engines.transcription.musicxml import notes_to_musicxml
 from app.engines.wave import synth
-from app.schemas.usr import KeyEstimate, MusicalFeatures, NoteEvent
+from app.schemas.usr import KeyEstimate, Meter, MusicalFeatures, NoteEvent
 from app.services import pipeline
 
 router = APIRouter(prefix="/api/music", tags=["music"])
@@ -39,6 +39,8 @@ class RenderRequest(BaseModel):
     title: str = Field("Free-Wave", max_length=120)
     key_tonic: str | None = None
     key_mode: Literal["major", "minor"] | None = None
+    meter: Meter | None = Field(None, description="Time signature and first downbeat (from the analysis); "
+                                "4/4 from the first note's bar when absent. `bpm` counts its beats.")
     instrument: str = "piano"
     program: int = Field(0, ge=0, le=127)
 
@@ -67,14 +69,15 @@ class Converted(BaseModel):
 
 def _export(notes: list[NoteEvent], fmt: ExportFormat, *, bpm: float, title: str, key: KeyEstimate | None = None,
             key_tonic: str | None = None, key_mode: str | None = None, instrument: str = "piano",
-            program: int = 0) -> Response:
+            program: int = 0, meter: Meter | None = None) -> Response:
     safe = storage.download_name(title)
     if fmt == "midi":
-        return Response(notes_to_midi(notes, bpm=bpm, program=program, track_name=title), media_type="audio/midi",
-                        headers={"Content-Disposition": f'attachment; filename="{safe}.mid"'})
+        sig = (meter.numerator, meter.denominator) if meter else (4, 4)
+        return Response(notes_to_midi(notes, bpm=bpm, program=program, track_name=title, time_signature=sig),
+                        media_type="audio/midi", headers={"Content-Disposition": f'attachment; filename="{safe}.mid"'})
     if fmt == "musicxml":
         xml = notes_to_musicxml(notes, bpm=bpm, title=title, key_tonic=key_tonic or (key.tonic if key else None),
-                                key_mode=key_mode or (key.mode if key else None))
+                                key_mode=key_mode or (key.mode if key else None), meter=meter)
         return Response(xml, media_type="application/vnd.recordare.musicxml+xml",
                         headers={"Content-Disposition": f'attachment; filename="{safe}.musicxml"'})
     try:
@@ -98,7 +101,7 @@ def transcribe(req: TranscribeRequest) -> Response:
         raise FreeWaveError("No pitched notes were detected in this recording, so there is nothing to transcribe.")
     title = usr.metadata.source.rsplit(".", 1)[0]
     return _export(notes, req.format, bpm=mf.tempo.bpm if mf.tempo else 120.0, title=title, key=mf.key,
-                   instrument=req.instrument)
+                   instrument=req.instrument, meter=mf.meter)
 
 
 @router.post("/render")
@@ -107,7 +110,7 @@ def render(req: RenderRequest) -> Response:
     if not req.notes:
         raise FreeWaveError("No notes to render.")
     return _export(req.notes, req.format, bpm=req.bpm, title=req.title, key_tonic=req.key_tonic,
-                   key_mode=req.key_mode, instrument=req.instrument, program=req.program)
+                   key_mode=req.key_mode, instrument=req.instrument, program=req.program, meter=req.meter)
 
 
 @router.post("/import-midi")
@@ -117,9 +120,10 @@ async def import_midi(file: UploadFile = File(...)) -> dict:
         raise FreeWaveError("MIDI files are limited to 5 MB.")
     try:
         notes, bpm = midi_to_notes(data)
+        sig = midi_time_signature(data)
     except Exception as exc:
         raise FreeWaveError("Could not read this file as Standard MIDI.") from exc
-    return {"bpm": bpm, "notes": [n.model_dump() for n in notes]}
+    return {"bpm": bpm, "time_signature": list(sig) if sig else None, "notes": [n.model_dump() for n in notes]}
 
 
 @router.post("/convert", response_model=list[Converted])

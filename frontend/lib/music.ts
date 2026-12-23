@@ -1,4 +1,5 @@
 /** Note ↔ frequency math (12-TET), mirrored from backend/app/engines/pitch/notes.py. */
+import type { Meter } from "./usr";
 
 export const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const PITCH_CLASS: Record<string, number> = {
@@ -77,4 +78,38 @@ export function rollView(duration: number, time: number): { start: number; span:
     Math.max(0, duration - ROLL_WINDOW_S),
   );
   return { start, span: ROLL_WINDOW_S };
+}
+
+type MeterLike = Pick<Meter, "beats_per_bar" | "first_downbeat_s">;
+
+/** Downbeats among the tracked beats: every bar's first beat, counted both ways from the first downbeat. */
+export function downbeats(beats: number[], meter: MeterLike | null | undefined): number[] {
+  if (!meter || !beats.length) return [];
+  let anchor = 0;
+  for (let i = 1; i < beats.length; i++) {
+    if (Math.abs(beats[i] - meter.first_downbeat_s) < Math.abs(beats[anchor] - meter.first_downbeat_s)) anchor = i;
+  }
+  return beats.filter((_, i) => (((i - anchor) % meter.beats_per_bar) + meter.beats_per_bar) % meter.beats_per_bar === 0);
+}
+
+/**
+ * Index of the score bar playing at `t` (0 is the pickup bar when there is one), laid out as the
+ * engine lays out the score: the beats of music before the first detected downbeat move bar 1
+ * back by whole bars, and the remainder make a pickup bar.
+ */
+export function barAt(t: number, bpm: number, meter: MeterLike | null | undefined, firstNoteS = 0): number {
+  const beat = 60 / (bpm > 0 ? bpm : 120);
+  if (!meter) return Math.max(0, Math.floor(t / (4 * beat)));
+  const bar = meter.beats_per_bar * beat;
+  const before = Math.max(0, Math.ceil((meter.first_downbeat_s - firstNoteS) / beat - 0.25));
+  const pickupBeats = before % meter.beats_per_bar;
+  const barOne = meter.first_downbeat_s - Math.floor(before / meter.beats_per_bar) * bar;
+  const pickup = pickupBeats > 0 ? 1 : 0;
+  if (t < barOne) return 0;
+  return Math.floor((t - barOne) / bar) + pickup;
+}
+
+/** "3/4", or "4/4" when nothing was detected. */
+export function timeSignature(meter: Pick<Meter, "numerator" | "denominator"> | null | undefined): string {
+  return meter ? `${meter.numerator}/${meter.denominator}` : "4/4";
 }

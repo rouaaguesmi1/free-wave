@@ -29,10 +29,11 @@ def export_bundle(audio_id: str) -> Response:
         notes = mf.effective_notes()
         if notes:
             bpm = mf.tempo.bpm if mf.tempo else 120.0
-            zf.writestr(f"music/{base}.mid", notes_to_midi(notes, bpm=bpm, track_name=base))
+            sig = (mf.meter.numerator, mf.meter.denominator) if mf.meter else (4, 4)
+            zf.writestr(f"music/{base}.mid", notes_to_midi(notes, bpm=bpm, track_name=base, time_signature=sig))
             zf.writestr(f"music/{base}.musicxml", notes_to_musicxml(
                 notes, bpm=bpm, title=base, key_tonic=mf.key.tonic if mf.key else None,
-                key_mode=mf.key.mode if mf.key else None))
+                key_mode=mf.key.mode if mf.key else None, meter=mf.meter))
         if usr.speech is not None:
             from app.engines.speech.whisper import to_srt, to_text
 

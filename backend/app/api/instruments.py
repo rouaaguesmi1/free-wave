@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from app.core import storage
 from app.core.errors import NotFoundError
+from app.engines.instruments import learned
 from app.engines.separation.separate import demucs_available
 from app.schemas.usr import USR
 from app.services import pipeline
@@ -27,13 +28,25 @@ class SeparateRequest(BaseModel):
 
 @router.get("/engines")
 def engines() -> dict:
-    return {"spectral": True, "demucs": demucs_available()}
+    return {"spectral": True, "demucs": demucs_available(), "learned": learned.load_model() is not None}
 
 
 @router.post("/analyze", response_model=USR)
 def analyze(req: SeparateRequest) -> USR:
     """Timbre profile + instrument-family estimates (runs prerequisites as needed)."""
     return pipeline.ensure(req.audio_id, ["timbre"])
+
+
+class RecogniseRequest(BaseModel):
+    audio_id: str
+
+
+@router.post("/recognise", response_model=USR)
+def recognise(req: RecogniseRequest) -> USR:
+    """The trained model's instrument-family estimate, on the notes already found."""
+    if learned.load_model() is None:
+        raise NotFoundError("The instrument model file is missing. Run scripts/train_instrument_model.py.")
+    return pipeline.run_learned_instruments(req.audio_id)
 
 
 @router.post("/separate", response_model=USR)

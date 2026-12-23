@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 
 import { Intake } from "@/components/audio/Intake";
+import { LivePanel } from "@/components/audio/LivePanel";
 import { Transport } from "@/components/audio/Transport";
 import { JobProgress } from "@/components/interface/JobProgress";
 import { RecordingPicker } from "@/components/interface/LabFrame";
 import { Button, ButtonLink, Notice, PageHeader, Placeholder, Readout, Section, Toggle } from "@/components/interface/ui";
 import { FeatureStrip, SpectrogramView, SpectrumView, WaveformView } from "@/components/visualizations/SignalViews";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
+import { useLivePitch } from "@/hooks/useLivePitch";
 import { forgetAudio, useSelectedAudio } from "@/hooks/useSelectedAudio";
 import { hasStage, useUsr } from "@/hooks/useUsr";
 import { api, type Spectrogram, type Spectrum, type Waveform } from "@/lib/api";
@@ -24,6 +26,8 @@ export function SoundLab() {
   const { usr, error, busy, progress, analyze, loading } = useUsr(id);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const player = useAudioPlayer(id ? api.fileUrl(id) : null);
+  const live = useLivePitch();
+  const listening = live.state !== "off";
   // Fetched views are tagged with what they were fetched for, so a stale one is never shown.
   const [waveFor, setWave] = useState<{ key: string; data: Waveform } | null>(null);
   const [specFor, setSpec] = useState<{ key: string; data: Spectrogram } | null>(null);
@@ -69,9 +73,26 @@ export function SoundLab() {
   return (
     <>
       <PageHeader title="Sound Lab" purpose={PURPOSE}>
+        <Button
+          aria-pressed={listening}
+          busy={live.state === "starting" ? "Starting…" : null}
+          onClick={() => {
+            if (listening) return live.stop();
+            player.pause();
+            void live.start();
+          }}
+        >
+          {listening ? "Stop listening" : "Listen live"}
+        </Button>
         {id && !adding && <Button onClick={() => setAdding(true)}>New recording</Button>}
         <RecordingPicker value={id} onChange={(v) => (setAdding(false), select(v))} />
       </PageHeader>
+
+      {(listening || live.error) && (
+        <Section title="Live input" aside="Pitch and level from the microphone, as you play." className="mb-12">
+          <LivePanel live={live} />
+        </Section>
+      )}
 
       {showIntake && (
         <div className="mb-12">

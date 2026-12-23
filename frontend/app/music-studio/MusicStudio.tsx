@@ -4,14 +4,16 @@ import dynamic from "next/dynamic";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Transport } from "@/components/audio/Transport";
+import { JobProgress } from "@/components/interface/JobProgress";
 import { LabFrame } from "@/components/interface/LabFrame";
 import { Button, ButtonLink, Notice, Readout, Section, Toggle } from "@/components/interface/ui";
 import { PianoRoll, type NoteEdit } from "@/components/music/PianoRoll";
 import { useAudioPlayer } from "@/hooks/useAudioPlayer";
+import type { UsrState } from "@/hooks/useUsr";
 import { api, download, type Converted } from "@/lib/api";
 import { formatTime } from "@/lib/format";
 import { LABS } from "@/lib/labs";
-import { midiToFrequency, midiToName } from "@/lib/music";
+import { barAt, downbeats, midiToFrequency, midiToName, timeSignature } from "@/lib/music";
 import { playNotes, type Playback } from "@/lib/synth";
 import type { NoteEvent, USR } from "@/lib/usr";
 
@@ -25,12 +27,14 @@ const SheetMusic = dynamic(() => import("@/components/music/SheetMusic"), {
 export function MusicStudio() {
   return (
     <LabFrame title="Music Studio" purpose={LABS[1].purpose} needs={["musical"]} needsLabel="pitch tracking, note segmentation, key, chords and tempo">
-      {({ usr, id, setUsr }) => <Studio usr={usr!} id={id} setUsr={setUsr} />}
+      {(state) => <Studio state={state} />}
     </LabFrame>
   );
 }
 
-function Studio({ usr, id, setUsr }: { usr: USR; id: string; setUsr: (usr: USR) => void }) {
+function Studio({ state }: { state: UsrState & { id: string } }) {
+  const { id, setUsr } = state;
+  const usr = state.usr!;
   const player = useAudioPlayer(api.fileUrl(id));
   const mf = usr.musical_features;
   const [listen, setListen] = useState<"recording" | "notes">("recording");
@@ -57,6 +61,7 @@ function Studio({ usr, id, setUsr }: { usr: USR; id: string; setUsr: (usr: USR) 
     instrument: "piano",
     key_tonic: mf.key?.tonic ?? null,
     key_mode: mf.key?.mode ?? null,
+    meter: mf.meter ?? null,
   });
 
   // The score follows the corrections (debounced so a run of arrow presses renders once).
@@ -125,7 +130,8 @@ function Studio({ usr, id, setUsr }: { usr: USR; id: string; setUsr: (usr: USR) 
   const pages = Math.max(1, Math.ceil(barCount / BARS_PER_PAGE));
   const page = pageFor.id === id ? Math.min(pageFor.page, pages - 1) : 0;
   const paged = barCount > BARS_PER_PAGE;
-  const playheadPage = Math.floor((player.time * (mf.tempo?.bpm ?? 120)) / 60 / 4 / BARS_PER_PAGE);
+  const firstNote = notes.length ? Math.min(...notes.map((n) => n.start_s)) : 0;
+  const playheadPage = Math.floor(barAt(player.time, mf.tempo?.bpm ?? 120, mf.meter, firstNote) / BARS_PER_PAGE);
 
   // Last rendered score, kept on screen while a newer one renders.
   const xml = score?.xml ?? null;
@@ -164,6 +170,14 @@ function Studio({ usr, id, setUsr }: { usr: USR; id: string; setUsr: (usr: USR) 
 
   const time = synthTime ?? player.time;
   const lowConfidence = notes.filter((n) => n.confidence < 0.5).length;
+  // Analysed before Free-Wave read time signatures: it has a steady beat but no meter.
+  const meterMissing = !mf.meter && !!mf.tempo && mf.beats_s.length >= 8;
+  function readMeter() {
+    if (saved && !window.confirm("Reading the time signature transcribes the notes again and replaces your saved corrections. Continue?")) return;
+    setDraft(null);
+    setSelected(null);
+    state.analyze(["musical"], "Reading the time signature", true);
+  }
 
   return (
     <div className="space-y-12">
@@ -217,9 +231,29 @@ function Studio({ usr, id, setUsr }: { usr: USR; id: string; setUsr: (usr: USR) 
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
         <Readout label="Key" value={mf.key?.label ?? "None"} confidence={mf.key?.confidence} hint={mf.key ? undefined : "not enough tonal material"} />
-        <Readout label="Tempo" value={mf.tempo ? Math.round(mf.tempo.bpm) : "–"} unit={mf.tempo ? "BPM" : undefined} confidence={mf.tempo?.confidence} />
+        <Readout
+          label="Tempo"
+          value={mf.tempo ? Math.round(mf.tempo.bpm) : "–"}
+          unit={mf.tempo ? "BPM" : undefined}
+          confidence={mf.tempo?.confidence}
+          hint={mf.meter?.subdivision === "compound" ? "dotted quarters per minute" : undefined}
+        />
+        <Readout
+          label="Time signature"
+          value={mf.meter ? timeSignature(mf.meter) : "–"}
+          confidence={mf.meter?.confidence}
+          hint={
+            mf.meter
+              ? `${mf.meter.beats_per_bar} beats a bar, each split in ${mf.meter.subdivision === "compound" ? "three" : "two"}`
+              : !mf.tempo
+                ? "no steady beat; the score uses 4/4"
+                : meterMissing
+                  ? "not read yet; the score uses 4/4"
+                  : "too few beats to tell; the score uses 4/4"
+          }
+        />
         <Readout
           label="Notes"
           value={notes.length}
@@ -232,6 +266,20 @@ function Studio({ usr, id, setUsr }: { usr: USR; id: string; setUsr: (usr: USR) 
           hint={`from A4 = ${mf.tuning.a4_hz} Hz`}
         />
       </dl>
+
+      {meterMissing && (
+        <div className="space-y-3">
+          <Notice>
+            This recording was analysed before Free-Wave read time signatures, so the score is written in 4/4. Reading
+            it transcribes the notes again, which takes a few seconds
+            {saved ? " and replaces your saved corrections" : ""}.
+          </Notice>
+          <Button onClick={readMeter} disabled={!!state.busy}>
+            {state.progress ? "Reading…" : "Read time signature"}
+          </Button>
+          {state.progress && <JobProgress progress={state.progress} />}
+        </div>
+      )}
 
       <Section
         title="Piano roll"
@@ -272,6 +320,7 @@ function Studio({ usr, id, setUsr }: { usr: USR; id: string; setUsr: (usr: USR) 
             notes={notes}
             chords={mf.chords}
             beats={mf.beats_s}
+            downbeats={downbeats(mf.beats_s, mf.meter)}
             duration={usr.metadata.duration_s}
             time={time}
             onSeek={player.seek}
@@ -291,7 +340,12 @@ function Studio({ usr, id, setUsr }: { usr: USR; id: string; setUsr: (usr: USR) 
       </Section>
 
       {notes.length > 0 && (
-        <Section title="Score" aside={`Quantised to 16th notes at ${Math.round(mf.tempo?.bpm ?? 120)} BPM, 4/4${notes.some((n) => n.voice === "accompaniment") ? ". Accompaniment on the lower staff" : ""}`}>
+        <Section
+          title="Score"
+          aside={`${timeSignature(mf.meter)} at ${Math.round(mf.tempo?.bpm ?? 120)} BPM, quantised to ${
+            mf.meter?.subdivision === "compound" ? "16ths" : "16ths, or 8th-note triplets where a beat divides in three"
+          }${notes.some((n) => n.voice === "accompaniment") ? ". Accompaniment on the lower staff" : ""}`}
+        >
           {xmlError ? (
             <Notice tone="error">The score could not be loaded: {xmlError}</Notice>
           ) : xml ? (

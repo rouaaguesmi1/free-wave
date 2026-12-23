@@ -2,7 +2,7 @@
 
 The USR is one JSON document per recording that holds everything Free-Wave knows about it. Every lab reads it; every analysis stage adds to it. It is defined in `backend/app/schemas/usr.py` (Pydantic), exported to `shared/schemas/usr.schema.json`, and generated into `frontend/lib/usr.d.ts`.
 
-Current version: **1.2.0** (`usr_version`).
+Current version: **1.4.0** (`usr_version`).
 
 ## Principles
 
@@ -20,9 +20,10 @@ USR
 ├── metadata            audio_id, source, origin, duration_s, sample rates, channels, created_at
 ├── audio_features      signal stage: framewise series + loudness
 ├── frequency           frequency stage: f0 track, spectral peaks, harmonics, spectrogram ref
-├── musical_features    musical stage: tuning, tempo, beats, key, notes, chords
+├── musical_features    musical stage: tuning, tempo, beats, meter, key, notes, chords
 ├── timbre              timbre stage: envelope, harmonic fingerprint, flatness, vibrato…
 ├── instruments[]       timbre stage: family estimates with evidence
+├── instruments_learned timbre stage: the trained model's families with probabilities
 ├── emotional_features  emotion stage: valence/arousal, label, dimensions, timeline
 ├── visual_parameters   visual stage: palette, geometry, energy, pulse
 ├── separation          separation stage (on demand): method, stems[]
@@ -57,7 +58,8 @@ Seven `FeatureSeries` (RMS energy, spectral centroid, bandwidth, contrast, flatn
 | Field | Notes |
 |---|---|
 | `tuning` | Reference A4 and the recording's average deviation in cents |
-| `tempo`, `beats_s` | BPM refined from beat times; `null` under 2 s |
+| `tempo`, `beats_s` | BPM refined from beat times; `null` under 2 s. In compound time the beat is the dotted quarter |
+| `meter` | `numerator`, `denominator`, `beats_per_bar` (2 in 6/8), `subdivision` (`simple` or `compound`), `first_downbeat_s`, `confidence` and `evidence[]` in plain words. `null` with no tempo or fewer than 8 beats; scores then use 4/4 |
 | `key` | Krumhansl–Kessler estimate with `alternatives`; `null` for flat chroma, fewer than three pitch classes, or predominantly percussive audio |
 | `notes` | Polyphonic transcription, sorted by start time. Each note has velocity, confidence and a `voice`: `melody` (the most salient line, pYIN) or `accompaniment` (chords and bass under it, multi-pitch estimation on the melody-removed signal) |
 | `chords` | Per beat, read from the accompaniment (melody removed); `N` means no chord |
@@ -69,6 +71,8 @@ Seven `FeatureSeries` (RMS energy, spectral centroid, bandwidth, contrast, flatn
 `timbre.envelope` holds attack (10 %→90 % of peak), decay, sustain level and release (or `null`). `harmonic_fingerprint` is the median level of harmonics 1–10 across clear notes. `inharmonicity` (cents), `percussive_ratio` (HPSS energy share), and vibrato rate/depth (measured inside long notes only).
 
 `instruments` are rule-based family estimates (percussion, voice, bowed strings, plucked strings, piano/keys, wind, synthesizer, bass), each with `confidence` (capped at 0.75: this is not a trained classifier) and `evidence`.
+
+`instruments_learned` is the trained model's opinion, or `null` for recordings analysed before 1.4.0 (`POST /api/instruments/recognise` fills it in from the stored notes). `model` names the model; `families` holds up to three NSynth families with a calibrated `probability`, averaged over `notes_used` notes; `agreement` is the share of those notes whose own first family is the first one; `note` states the training set and its scores on unseen instruments. `families` is empty, with the reason in `note`, for mostly percussive recordings and recordings without clear notes.
 
 ### `emotional_features` (stage `emotion`)
 
@@ -103,4 +107,6 @@ Measurements of a speaking voice. They describe the sound, never the speaker: no
 - Renamed or removed fields, or changed meanings: bump the major version and re-run analysis (`force: true`) on stored recordings.
 - 1.1.0 (additive): `NoteEvent.voice`, `musical_features.edited_notes`. 1.0.0 documents still validate; their notes read as `melody`.
 - 1.2.0 (additive): `voice`, `speech`, and the stages of the same names. 1.1.0 documents still validate; both read as `null`.
+- 1.3.0 (additive): `musical_features.meter`. Older documents still validate; the meter reads as `null` until the musical stage runs again.
+- 1.4.0 (additive): `instruments_learned`. Older documents still validate and read it as `null`.
 - After any change: `python scripts/export_schema.py` in `backend/`, then `npm run types` in `frontend/`.
