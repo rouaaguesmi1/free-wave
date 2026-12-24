@@ -1187,7 +1187,7 @@ flowchart TD
     style J fill:#54258c,color:#fff
 ```
 
-Next step: train the instrument model on many more instruments (NSynth's full training split has 953). Polyphonic transcription, saved corrections, long recordings, time signatures, live microphone analysis and a first learned instrument model are done. Details and the reasoning behind each: [docs/roadmap.md](docs/roadmap.md).
+Nothing is scheduled next; training the instrument model on more instruments is deferred. Polyphonic transcription, saved corrections, long recordings, time signatures, live microphone analysis and a first learned instrument model are done. Details and the reasoning behind each: [docs/roadmap.md](docs/roadmap.md).
 
 ## 16. The Vision
 

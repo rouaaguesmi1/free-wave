@@ -58,12 +58,11 @@ Instrument families came only from transparent rules, capped at 75 %. A trained 
 
 ## Next
 
-### 1. An instrument model trained on more instruments
-**Limit:** the learned model has heard 53 instruments, so it is right on 39 % of notes from instruments it has not heard, and it has no clear answer on most recordings.
-**Approach:** stream NSynth's training split (953 instruments, 289,205 notes, 22 GB) through `scripts/train_instrument_model.py` without storing it, train on it, and report the score on the 53 test instruments, which it shares no instruments with.
-**Waiting on:** a go-ahead for the 22 GB download (about an hour or more). It needs no disk space.
+Nothing is scheduled. The items under Later are open.
 
 ## Later
+
+- **An instrument model trained on more instruments** (deferred by the owner, 2026-12-23). The learned model has heard 53 instruments, so it is right on 39 % of notes from instruments it has not heard and has no clear answer on most recordings. NSynth's training split (953 instruments, 289,205 notes, 22 GB) could be streamed through `scripts/train_instrument_model.py` without storing it, then scored on the 53 test instruments, which it shares none with.
 
 - **Projects and sharing.** Group recordings, name them, and export or import a project bundle (the zip export is the first half).
 - **Hosted deployment.** Authentication, per-user storage and upload scanning before any public deployment (see plan.md D12). Background jobs would then move from the engine's memory to a persistent queue.

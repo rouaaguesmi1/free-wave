@@ -880,3 +880,11 @@ text said the model "is often sharper"; with these scores it is not, so the text
 
 More instruments is the fix. NSynth's training split has 953 (289,205 notes, 22 GB). Streamed through feature
 extraction it needs no disk space, but it is a long download, so it waits for the user.
+
+## Step 15.6 — Deferred, and the caches cleared (2026-12-23)
+
+The user deferred the larger training set, so it moved from Next to Later in docs/roadmap.md and is marked
+deferred in plan.md. Caches deleted, all regenerated on demand: the NSynth test split and its feature cache
+(527 MB, outside the repo), `frontend/.next` (281 MB), `tsconfig.tsbuildinfo`, `backend/.pytest_cache` and the
+`__pycache__` folders. Retraining now needs the test split downloaded again (`train_instrument_model.py
+features`); the shipped model is unaffected. C: went from 2.3 GB to 3.1 GB free.

@@ -178,7 +178,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done
 - [x] Timbre stage writes `instruments_learned`; `/api/instruments/recognise` fills in older recordings without re-transcribing
 - [x] Instrument Lab: both opinions side by side, "No clear answer" below 35 %, run button for older recordings
 - [x] Tests (9 new), docs, README screenshot, blueprint 15.x
-- [ ] More instruments: NSynth's training split (953 instruments, 22 GB) streamed through feature extraction, which needs no disk space but a long download; waits for the user's go-ahead
+- [ ] More instruments (NSynth's training split, 953 instruments, 22 GB): deferred by the user on 2026-12-23, moved to Later in docs/roadmap.md
 
 ### Phase 7 — Hardening & docs
 - [x] docs/architecture.md, signal-processing.md, universal-sound-representation.md, roadmap.md
